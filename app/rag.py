@@ -1,4 +1,5 @@
 import os
+import json
 from dotenv import load_dotenv
 from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
 from langchain_community.vectorstores import FAISS
@@ -45,5 +46,26 @@ rag_chain = (
 )
 
 
-def get_answer(question: str):
-    return rag_chain.invoke(question)
+def get_answer(question: str, debug: bool = False):
+    results = retrieve_with_diagnostics(question, k=10)
+
+    if debug:
+        diagnostic = {
+            "query": question,
+            "retrieved_docs": [doc.page_content[:200] for doc, _ in results],
+            "retrieved_count": len(results),
+            "scores": [str(round(score, 4)) for _, score in results],
+        }
+        print(json.dumps(diagnostic))
+
+    docs = [doc for doc, _ in results]
+    context = format_docs(docs)
+
+    return (prompt | llm | StrOutputParser()).invoke(
+        {"context": context, "question": question}
+    )
+
+
+def retrieve_with_diagnostics(question: str, k: int = 10):
+    results = vectorstore.similarity_search_with_score(question, k=k)
+    return results

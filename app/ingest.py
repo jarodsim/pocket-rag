@@ -88,7 +88,7 @@ def main():
                 vectorstore.delete(old_ids)
 
         if not chunks:
-            print(f"⏭️ Sem conteúdo para indexar: {path}")
+            print(f"Sem conteúdo para indexar: {path}")
         elif vectorstore is None:
             vectorstore = FAISS.from_documents(chunks, EMBEDDINGS, ids=ids)
         else:
@@ -99,7 +99,7 @@ def main():
     if vectorstore:
         vectorstore.save_local(INDEX_PATH)
     save_registry(registry)
-    print("✅ Ingestão incremental concluída.")
+    print("Ingestão incremental concluída.")
 
 
 if __name__ == "__main__":

@@ -11,5 +11,5 @@ class Query(BaseModel):
 
 @app.post("/query")
 def query_rag(query: Query):
-    answer = get_answer(query.question)
+    answer = get_answer(query.question, True)
     return {"answer": answer}
