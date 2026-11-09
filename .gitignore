@@ -4,3 +4,4 @@ __pycache__/
 documento.md
 index.*
 docs/
+faiss_index/

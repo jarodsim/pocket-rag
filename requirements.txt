@@ -8,3 +8,4 @@ python-dotenv
 fastapi
 unstructured[local-inference]
 uvicorn[standard]
+filelock
