@@ -3,6 +3,7 @@ import json
 import time
 from pathlib import Path
 from dotenv import load_dotenv
+import threading
 from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_core.prompts import ChatPromptTemplate
@@ -26,6 +27,7 @@ class RAGSemanticCache:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.distance_threshold = distance_threshold
         self.ttl_seconds = ttl_seconds
+        self.lock = threading.RLock()
 
         self.vector_store = None
 
@@ -89,58 +91,61 @@ class RAGSemanticCache:
         return None
 
     def store_response(self, question, response):
-        metadata = {
-            "response": response,
-            "expires_at": time.time() + self.ttl_seconds,
-        }
+        with self.lock:
+            metadata = {
+                "response": response,
+                "expires_at": time.time() + self.ttl_seconds,
+            }
 
-        question_embedding = self.embeddings.embed_query(question)
+            question_embedding = self.embeddings.embed_query(question)
 
-        if self.vector_store is None:
-            self.vector_store = FAISS.from_embeddings(
-                text_embeddings=[(question, question_embedding)],
-                embedding=self.embeddings,
-                metadatas=[metadata],
-            )
-        else:
-            self.vector_store.add_embeddings(
-                text_embeddings=[(question, question_embedding)],
-                metadatas=[metadata],
-            )
+            if self.vector_store is None:
+                self.vector_store = FAISS.from_embeddings(
+                    text_embeddings=[(question, question_embedding)],
+                    embedding=self.embeddings,
+                    metadatas=[metadata],
+                )
+            else:
+                self.vector_store.add_embeddings(
+                    text_embeddings=[(question, question_embedding)],
+                    metadatas=[metadata],
+                )
 
-        self.vector_store.save_local(str(self.cache_dir))
+            self.vector_store.save_local(str(self.cache_dir))
 
     def cleanup_expired(self, debug: bool = False) -> int:
         """Remove entradas expiradas do cache FAISS."""
-        if self.vector_store is None:
-            return 0
+        with self.lock:
+            if self.vector_store is None:
+                return 0
 
-        now = time.time()
-        expired_ids = []
+            now = time.time()
+            expired_ids = []
 
-        for doc_id in list(self.vector_store.index_to_docstore_id.values()):
-            doc = self.vector_store.docstore.search(doc_id)
+            for doc_id in list(self.vector_store.index_to_docstore_id.values()):
+                doc = self.vector_store.docstore.search(doc_id)
 
-            if not hasattr(doc, "metadata"):
-                raise RuntimeError(f"Documento não encontrado no cache: {doc_id}")
+                if not hasattr(doc, "metadata"):
+                    raise RuntimeError(f"Documento não encontrado no cache: {doc_id}")
 
-            expires_at = doc.metadata.get("expires_at", 0)
+                expires_at = doc.metadata.get("expires_at", 0)
 
-            if expires_at <= now:
-                expired_ids.append(doc_id)
+                if expires_at <= now:
+                    expired_ids.append(doc_id)
 
-        if not expired_ids:
-            return 0
+            if not expired_ids:
+                return 0
 
-        self.vector_store.delete(ids=expired_ids)
-        self.vector_store.save_local(str(self.cache_dir))
+            self.vector_store.delete(ids=expired_ids)
+            self.vector_store.save_local(str(self.cache_dir))
 
-        if debug:
-            print(
-                f"[CACHE] Cleanup: {len(expired_ids)} " "entradas expiradas removidas"
-            )
+            if debug:
+                print(
+                    f"[CACHE] Cleanup: {len(expired_ids)} "
+                    "entradas expiradas removidas"
+                )
 
-        return len(expired_ids)
+            return len(expired_ids)
 
     def maybe_cleanup(self, debug: bool = False):
         """Executa limpeza no máximo uma vez por intervalo."""
