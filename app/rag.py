@@ -37,6 +37,7 @@ class RAGSemanticCache:
             )
 
         self.cleanup_interval = 30
+        self.cleanup_expired()
         self.last_cleanup = time.monotonic()
 
     def retrieve_cached_response(self, question, debug: bool = False):
