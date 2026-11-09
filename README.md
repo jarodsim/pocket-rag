@@ -7,7 +7,9 @@
 
 _"Porque provedores e modelos diferentes?" Porque não?_
 
-Os volumes do compose apontam para o index gerado pelo FAISS para que o mesmo seja persistido entre reinicializações do container.
+O volume `./faiss_index:/app/faiss_index` do compose persiste o índice FAISS entre
+reinicializações do container. O cache semântico (`faiss_cache`) não é montado pelo
+compose e, portanto, pode ser recriado sem afetar o índice principal.
 
 FAISS foi utilizado por ser simples de instalar e usar, mas pode ser substituído por outro indexador de vetores, como Milvus, Weaviate, Qdrant, etc.
 
@@ -19,11 +21,27 @@ Query -> Embedding da query -> Busca no DB (FAISS) -> Chat LLM -> Resposta
 
 ## Como usar:
 1. Clone o repositório
-2. Ingestão `docker compose run --rm rag-api python -m app.ingest`
-3. Subir a API `docker compose up --build`
-4. Testar: ```curl -X POST http://localhost:5100/query \
+2. Crie o ambiente local e configure as credenciais:
+   ```bash
+   cp .env.example .env
+   mkdir -p docs
+   ```
+   Preencha `NVIDIA_API_KEY`, `CF_ACCOUNT_ID` e `CF_AI_API_TOKEN` em `.env`.
+   Adicione os arquivos Markdown que serão indexados em `docs/`.
+3. Gere ou atualize o índice:
+   ```bash
+   docker compose run --rm rag-api python -m app.ingest
+   ```
+4. Suba a API:
+   ```bash
+   docker compose up --build
+   ```
+5. Teste:
+   ```bash
+   curl -X POST http://localhost:5100/query \
 -H "Content-Type: application/json" \
--d '{"question": "Qual é a política de reembolso?"}'```
+-d '{"question": "Qual é a política de reembolso?"}'
+   ```
 
 Para obter o token do Cloudflare Workers AI:
 Acessar sua conta CF > Workers AI > API REST (Usando o API Workers AI REST)
