@@ -6,4 +6,5 @@ langchain-text-splitters
 faiss-cpu
 python-dotenv
 fastapi
+unstructured[local-inference]
 uvicorn[standard]
