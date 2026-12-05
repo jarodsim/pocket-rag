@@ -14,6 +14,7 @@ from typing import Callable
 
 from filelock import FileLock
 
+from app.audit_log import audit_operation
 from app.config import DOCS_FOLDER, LOCK_PATH
 from app.storage import write_json_atomic, write_text_atomic
 
@@ -88,44 +89,79 @@ def sync_once(source, *, docs: Path = DOCS_FOLDER, state: Path = _DEFAULT_STATE,
               ingest_lock: Path = LOCK_PATH, sync_lock: Path = _DEFAULT_SYNC_LOCK,
               ingest_fn: Callable[[], None] | None = None, dry_run: bool = False) -> dict:
     """Fetch remote state first; hold ingestion lock for the entire local transaction."""
-    if not dry_run:
-        _safe_path(sync_lock)
-        sync_lock.parent.mkdir(parents=True, exist_ok=True)
-    with (nullcontext() if dry_run else FileLock(str(sync_lock))):
-        manifest = _load_manifest(state, source.url, source.label)
-        notes = source.snapshot()
-        if not isinstance(notes, dict):
-            raise ValueError("Fotografia remota inválida")
-        # The mirror lock and the ingestion lock have the same order in every cycle.
+    action = "trilium.sync_dry_run" if dry_run else "trilium.sync"
+    init_details = {
+        "label": getattr(source, "label", None),
+        "dry_run": bool(dry_run),
+    }
+    with audit_operation(
+        "sync",
+        action,
+        actor={"role": "system", "transport": "worker"},
+        details=init_details,
+    ) as audit:
         if not dry_run:
-            _safe_path(ingest_lock)
-            ingest_lock.parent.mkdir(parents=True, exist_ok=True)
-        with (nullcontext() if dry_run else FileLock(str(ingest_lock))):
-            # Re-read under the ingestion lock in case another writer touched state.
+            _safe_path(sync_lock)
+            sync_lock.parent.mkdir(parents=True, exist_ok=True)
+        with (nullcontext() if dry_run else FileLock(str(sync_lock))):
             manifest = _load_manifest(state, source.url, source.label)
-            owned = set(manifest["managed_ids"])
-            changed, removed, counts = _changes(notes, docs, owned)
-            pending = manifest["pending"]
-            if dry_run:
-                details = {"added": sorted(i for i in changed if i not in owned),
-                           "updated": sorted(i for i in changed if i in owned),
-                           "removed": sorted(removed)}
-                return {**counts, "ingested": False, "details": details}
-            if changed or removed or pending:
-                journal = {**manifest, "managed_ids": sorted(owned | notes.keys()), "pending": True}
-                write_json_atomic(state, journal)
-                for i, content in sorted(changed.items()):
-                    write_text_atomic(docs / "trilium" / f"{i}.md", content)
-                for i in sorted(removed):
-                    (docs / "trilium" / f"{i}.md").unlink(missing_ok=True)
-                if ingest_fn is None:
-                    from app.ingest import _run
-                    ingest_fn = _run
-                ingest_fn()
-            write_json_atomic(state, {**manifest, "managed_ids": sorted(notes),
-                                      "pending": False,
-                                      "last_success": datetime.now(timezone.utc).isoformat()})
-            return {**counts, "ingested": bool(changed or removed or pending)}
+            notes = source.snapshot()
+            if not isinstance(notes, dict):
+                raise ValueError("Fotografia remota inválida")
+            # The mirror lock and the ingestion lock have the same order in every cycle.
+            if not dry_run:
+                _safe_path(ingest_lock)
+                ingest_lock.parent.mkdir(parents=True, exist_ok=True)
+            with (nullcontext() if dry_run else FileLock(str(ingest_lock))):
+                # Re-read under the ingestion lock in case another writer touched state.
+                manifest = _load_manifest(state, source.url, source.label)
+                owned = set(manifest["managed_ids"])
+                changed, removed, counts = _changes(notes, docs, owned)
+                pending = manifest["pending"]
+                added_ids = sorted(i for i in changed if i not in owned)
+                updated_ids = sorted(i for i in changed if i in owned)
+                removed_ids = sorted(removed)
+                if dry_run:
+                    details = {"added": added_ids,
+                               "updated": updated_ids,
+                               "removed": removed_ids}
+                    audit["details"].update(
+                        added=counts["added"],
+                        updated=counts["updated"],
+                        removed=counts["removed"],
+                        ingested=False,
+                        noop=not (changed or removed),
+                        added_ids=added_ids,
+                        updated_ids=updated_ids,
+                        removed_ids=removed_ids,
+                    )
+                    return {**counts, "ingested": False, "details": details}
+                ingested = bool(changed or removed or pending)
+                if ingested:
+                    journal = {**manifest, "managed_ids": sorted(owned | notes.keys()), "pending": True}
+                    write_json_atomic(state, journal)
+                    for i, content in sorted(changed.items()):
+                        write_text_atomic(docs / "trilium" / f"{i}.md", content)
+                    for i in removed_ids:
+                        (docs / "trilium" / f"{i}.md").unlink(missing_ok=True)
+                    if ingest_fn is None:
+                        from app.ingest import _run
+                        ingest_fn = _run
+                    ingest_fn()
+                write_json_atomic(state, {**manifest, "managed_ids": sorted(notes),
+                                          "pending": False,
+                                          "last_success": datetime.now(timezone.utc).isoformat()})
+                audit["details"].update(
+                    added=counts["added"],
+                    updated=counts["updated"],
+                    removed=counts["removed"],
+                    ingested=ingested,
+                    noop=not ingested,
+                    added_ids=added_ids,
+                    updated_ids=updated_ids,
+                    removed_ids=removed_ids,
+                )
+                return {**counts, "ingested": ingested}
 
 
 def _settings() -> tuple:

@@ -338,3 +338,31 @@ def test_metrics_endpoints_return_data_and_validate_range(api_client, monkeypatc
     monkeypatch.setattr(main_mod.metrics, "timeseries", _bad_range)
     assert client.get("/metrics/summary", params={"range": "bad"}).status_code == 400
     assert client.get("/metrics/timeseries", params={"range": "bad"}).status_code == 400
+
+
+def test_audit_endpoints_are_readonly_and_record_api_operations(api_client, tmp_path, monkeypatch):
+    client, main_mod, _, _, _ = api_client
+    import app.audit_log as audit_mod
+
+    audit_dir = tmp_path / "audit_logs"
+    monkeypatch.setattr(audit_mod, "AUDIT_LOG_PATH", audit_dir)
+    monkeypatch.setattr(audit_mod, "AUDIT_LOG_ENABLED", True)
+    monkeypatch.setattr(audit_mod, "_TAIL_CACHE", None)
+
+    assert client.put("/config", json={"CHAT_TEMPERATURE": 0.3}).status_code == 200
+    assert client.get("/documents").status_code == 200
+    # DELETE /audit must not exist (405 Method Not Allowed)
+    assert client.delete("/audit").status_code == 405
+
+    r_list = client.get("/audit", params={"source": "api", "order": "asc"})
+    assert r_list.status_code == 200
+    body = r_list.json()
+    assert [e["action"] for e in body["entries"]] == ["PUT /config", "GET /documents"]
+
+    r_verify = client.get("/audit/verify")
+    assert r_verify.status_code == 200
+    assert r_verify.json()["valid"] is True
+    assert r_verify.json()["total_entries"] >= 2
+
+    # Invalid filter returns 400
+    assert client.get("/audit", params={"source": "bogus"}).status_code == 400

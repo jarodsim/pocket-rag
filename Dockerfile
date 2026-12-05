@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 COPY --chown=appuser:appuser app/ ./app/
 COPY --chown=appuser:appuser mcp_server.py .
 
-RUN mkdir -p /app/docs /app/faiss_index /app/metrics /app/rag_runtime \
+RUN mkdir -p /app/docs /app/faiss_index /app/metrics /app/audit_logs /app/rag_runtime \
     && chown -R appuser:appuser /app
 
 USER appuser

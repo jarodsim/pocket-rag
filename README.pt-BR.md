@@ -290,6 +290,28 @@ Use `search_chunks` quando o agente precisar ler os trechos originais indexados 
    docker compose --profile trilium stop trilium-sync
    ```
 
+### Log de Operações (Append-Only e Auditável)
+
+Todas as operações realizadas via **MCP** (ferramentas, recursos e tentativas de autenticação negadas), **API HTTP** (consultas, documentos, configuração, cache, ingestão e falhas `401`/`403`), **Sincronização Trilium** (`trilium-sync`) e **Ingestão CLI** (`python -m app.ingest`) são gravadas em `audit_logs/operations.jsonl` (`AUDIT_LOG_PATH`, volume dedicado `rag_audit_logs` compartilhado entre os serviços).
+
+- **Somente escrita (append-only):** o módulo `app/audit_log.py` abre o arquivo estritamente com `O_APPEND` (+ `O_NOFOLLOW`) e `fsync` sob `FileLock`. Não existe nenhuma operação de exclusão, limpeza, truncamento ou edição na API, no código ou no servidor MCP.
+- **Não exposto ao MCP:** nenhuma ferramenta ou recurso MCP lê ou manipula o log de auditoria, evitando que agentes de IA inspecionem ou alterem a trilha de auditoria.
+- **Imutabilidade em tempo de execução:** `AUDIT_LOG_ENABLED` e `AUDIT_LOG_PATH` são definidos apenas na inicialização do processo e não podem ser alterados via `/config` ou `set_config`.
+- **Integridade com cadeia SHA-256:** cada entrada possui sequência monotônica (`seq`), hash da entrada anterior (`prev_hash`) e seu próprio digest (`entry_hash`). Qualquer edição, remoção ou reordenação externa é detectada na verificação.
+- **Privacidade:** segredos, tokens Bearer e conteúdos base64/brutos nunca são gravados; perguntas e buscas são registradas apenas por hash normalizado (`q_hash`) e tamanho (`q_len`).
+- **Consulta e verificação (somente leitura):**
+  - Endpoints HTTP (exigem `API_TOKEN` de administrador quando a autenticação da API está ativa): `GET /audit` (filtros por `source`, `status`, `action`, `actor_role`, `range`, `search`, `limit`, `offset`) e `GET /audit/verify`.
+  - Interface web: seção **Log de operações (append-only)** integrada em `/dashboard`.
+  - CLI:
+    ```bash
+    python -m app.audit_log verify
+    python -m app.audit_log list --source mcp --limit 50
+    ```
+- **Proteção opcional no nível do kernel Linux (`chattr +a`):** ao usar bind mount no host (`AUDIT_LOG_VOLUME=./audit_logs`), é possível aplicar o atributo append-only do sistema de arquivos em `operations.jsonl` (mantendo o lock `.operations.lock` separado e gravável):
+  ```bash
+  sudo chattr +a ./audit_logs/operations.jsonl
+  ```
+
 ## Uso Básico (Sem Trilium)
 
 1. Copie `.env.example` para `.env`, preencha as credenciais dos provedores (`NVIDIA_API_KEY`, `CF_ACCOUNT_ID`, `CF_AI_API_TOKEN`) e revise ou ajuste os modelos iniciais (`EMBEDDING_MODEL`, `CHAT_MODEL`, `RERANK_MODEL`). **Não** coloque `TRILIUM_TOKEN` nesse arquivo.

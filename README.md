@@ -290,6 +290,28 @@ Use `search_chunks` when an agent wants the raw indexed passages without paying 
    docker compose --profile trilium stop trilium-sync
    ```
 
+### Operations Audit Log (Append-Only & Tamper-Evident)
+
+All operations performed via **MCP** (tools, resources, and denied auth attempts), **HTTP API** (queries, documents, config, cache, ingest, and `401`/`403` denials), **Trilium Sync** (`trilium-sync`), and **Ingest CLI** (`python -m app.ingest`) are recorded to `audit_logs/operations.jsonl` (`AUDIT_LOG_PATH`, dedicated `rag_audit_logs` volume shared across services).
+
+- **Strictly append-only:** `app/audit_log.py` opens the log file exclusively with `O_APPEND` (+ `O_NOFOLLOW`) and `fsync` under a cross-process `FileLock`. There is no delete, clear, truncate, prune, or edit operation in the module, API, or MCP server.
+- **Not exposed to MCP:** no MCP tool or resource reads or touches the audit log, preventing AI agents from inspecting or tampering with the audit trail.
+- **Startup-only configuration:** `AUDIT_LOG_ENABLED` and `AUDIT_LOG_PATH` are fixed at process startup and cannot be disabled or modified through `/config` or MCP `set_config`.
+- **SHA-256 hash chain:** every entry stores a monotonic sequence number (`seq`), the previous hash (`prev_hash`), and its own canonical SHA-256 digest (`entry_hash`). Any deletion, truncation, reordering, or 1-byte modification is caught during verification.
+- **Privacy-preserving:** Bearer tokens, secrets, and raw file/base64 payloads are never logged; queries and searches record only a normalized short hash (`q_hash`) and character length (`q_len`).
+- **Read-only inspection & verification:**
+  - HTTP endpoints (require admin `API_TOKEN` when API auth is enabled): `GET /audit` (filterable by `source`, `status`, `action`, `actor_role`, `range`, `search`, `limit`, `offset`) and `GET /audit/verify`.
+  - Web UI: **Log de operações (append-only)** panel integrated into `/dashboard`.
+  - CLI:
+    ```bash
+    python -m app.audit_log verify
+    python -m app.audit_log list --source mcp --limit 50
+    ```
+- **Optional Linux kernel-level hardening (`chattr +a`):** when using a host bind mount (`AUDIT_LOG_VOLUME=./audit_logs`), you can enforce kernel append-only protection on `operations.jsonl` (the companion `.operations.lock` file remains separate and writable):
+  ```bash
+  sudo chattr +a ./audit_logs/operations.jsonl
+  ```
+
 ## Quick Start (Without Trilium)
 
 1. Copy `.env.example` to `.env`, fill in the provider credentials (`NVIDIA_API_KEY`, `CF_ACCOUNT_ID`, `CF_AI_API_TOKEN`), and review or adjust the initial models (`EMBEDDING_MODEL`, `CHAT_MODEL`, `RERANK_MODEL`). Do **not** place `TRILIUM_TOKEN` in `.env`.

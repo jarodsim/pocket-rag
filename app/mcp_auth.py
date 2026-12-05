@@ -10,11 +10,20 @@ import json
 import os
 from typing import Any
 
+from app.audit_log import record_operation
+
 _VALID_TRANSPORTS = frozenset({"stdio", "http", "streamable-http", "sse"})
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
 _CURRENT_MCP_ROLE: ContextVar[str | None] = ContextVar("mcp_role", default=None)
 _AUTH_ENFORCED: ContextVar[bool] = ContextVar("mcp_auth_enforced", default=False)
+_CURRENT_MCP_TRANSPORT: ContextVar[str | None] = ContextVar(
+    "mcp_transport", default=None
+)
+_CURRENT_MCP_CLIENT: ContextVar[str | None] = ContextVar("mcp_client", default=None)
+_CURRENT_MCP_USER_AGENT: ContextVar[str | None] = ContextVar(
+    "mcp_user_agent", default=None
+)
 
 
 def _parse_token(name: str, raw: str | None) -> str | None:
@@ -127,6 +136,37 @@ def reset_auth_enforced(token: Token[bool]) -> None:
     _AUTH_ENFORCED.reset(token)
 
 
+def get_current_actor(default_transport: str = "stdio") -> dict[str, str]:
+    """Return sanitized actor metadata for the current MCP invocation."""
+    transport = _CURRENT_MCP_TRANSPORT.get() or default_transport
+    role = _CURRENT_MCP_ROLE.get()
+    if role is None:
+        if transport == "stdio":
+            role = "stdio"
+        else:
+            role = "anonymous" if _AUTH_ENFORCED.get() else "unauthenticated"
+    actor: dict[str, str] = {"role": role, "transport": transport}
+    client = _CURRENT_MCP_CLIENT.get()
+    if client:
+        actor["client"] = client
+    ua = _CURRENT_MCP_USER_AGENT.get()
+    if ua:
+        actor["user_agent"] = ua
+    return actor
+
+
+def _extract_client(scope: Mapping[str, Any]) -> str | None:
+    forwarded = _extract_header(scope, b"x-forwarded-for")
+    if forwarded:
+        first = forwarded.split(",", 1)[0].strip()
+        if first:
+            return first
+    client = scope.get("client")
+    if isinstance(client, (tuple, list)) and client and client[0]:
+        return str(client[0])
+    return None
+
+
 def require_admin(action: str | None = None) -> None:
     """Block write/admin MCP operations when authenticated with a read-only token."""
     role = _CURRENT_MCP_ROLE.get()
@@ -173,19 +213,60 @@ async def _send_unauthorized(send: Any) -> None:
 class BearerAuthMiddleware:
     """Native ASGI middleware enforcing Bearer auth without buffering streams."""
 
-    def __init__(self, app: Any, policy: MCPAuthPolicy) -> None:
+    def __init__(
+        self,
+        app: Any,
+        policy: MCPAuthPolicy,
+        *,
+        transport: str = "http",
+    ) -> None:
         self.app = app
         self.policy = policy
+        self.transport = transport
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         scope_type = scope.get("type")
-        if scope_type not in ("http", "websocket") or not self.policy.enforced:
+        if scope_type not in ("http", "websocket"):
             await self.app(scope, receive, send)
+            return
+
+        client = _extract_client(scope)
+        user_agent = _extract_header(scope, b"user-agent")
+        effective_transport = "websocket" if scope_type == "websocket" else self.transport
+
+        if not self.policy.enforced:
+            transport_token = _CURRENT_MCP_TRANSPORT.set(effective_transport)
+            client_token = _CURRENT_MCP_CLIENT.set(client)
+            ua_token = _CURRENT_MCP_USER_AGENT.set(user_agent)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                _CURRENT_MCP_USER_AGENT.reset(ua_token)
+                _CURRENT_MCP_CLIENT.reset(client_token)
+                _CURRENT_MCP_TRANSPORT.reset(transport_token)
             return
 
         auth_header = _extract_header(scope, b"authorization")
         role = self.policy.authenticate(auth_header)
         if role is None:
+            record_operation(
+                "mcp",
+                "auth.bearer",
+                status="denied",
+                actor={
+                    "role": "anonymous",
+                    "transport": effective_transport,
+                    "client": client,
+                    "user_agent": user_agent,
+                },
+                details={
+                    "method": scope.get("method", ""),
+                    "path": scope.get("path", ""),
+                    "scope_type": scope_type,
+                    "http_status": 4401 if scope_type == "websocket" else 401,
+                    "reason": "invalid_or_missing_bearer_token",
+                },
+            )
             if scope_type == "websocket":
                 await send({"type": "websocket.close", "code": 4401})
                 return
@@ -194,8 +275,14 @@ class BearerAuthMiddleware:
 
         role_token = set_current_role(role)
         enforced_token = set_auth_enforced(True)
+        transport_token = _CURRENT_MCP_TRANSPORT.set(effective_transport)
+        client_token = _CURRENT_MCP_CLIENT.set(client)
+        ua_token = _CURRENT_MCP_USER_AGENT.set(user_agent)
         try:
             await self.app(scope, receive, send)
         finally:
+            _CURRENT_MCP_USER_AGENT.reset(ua_token)
+            _CURRENT_MCP_CLIENT.reset(client_token)
+            _CURRENT_MCP_TRANSPORT.reset(transport_token)
             reset_auth_enforced(enforced_token)
             reset_current_role(role_token)

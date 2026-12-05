@@ -13,6 +13,7 @@ docs/
 faiss_index/
 faiss_cache/
 metrics/
+audit_logs/
 rag_runtime/
 *.lock
 tests/

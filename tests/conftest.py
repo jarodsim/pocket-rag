@@ -3,6 +3,7 @@
 import os
 
 os.environ["METRICS_ENABLED"] = "false"
+os.environ["AUDIT_LOG_ENABLED"] = "false"
 os.environ.setdefault("METRICS_RETENTION_DAYS", "90")
 os.environ.setdefault("EMBEDDING_MODEL", "nvidia/test-embed")
 os.environ.setdefault("CHAT_MODEL", "@cf/test/chat-model")

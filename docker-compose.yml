@@ -13,10 +13,12 @@ services:
       LOCK_PATH: rag_runtime/ingest.lock
       RUNTIME_CONFIG_PATH: rag_runtime/runtime_config.json
       METRICS_PATH: metrics
+      AUDIT_LOG_PATH: audit_logs
     volumes:
       - ${FAISS_INDEX_VOLUME:-rag_faiss_index}:/app/faiss_index
       - ${DOCS_VOLUME:-rag_docs}:/app/docs
       - ${METRICS_VOLUME:-rag_metrics}:/app/metrics
+      - ${AUDIT_LOG_VOLUME:-rag_audit_logs}:/app/audit_logs
       - ${RUNTIME_VOLUME:-rag_runtime}:/app/rag_runtime
     healthcheck:
       test:
@@ -45,10 +47,12 @@ services:
       LOCK_PATH: rag_runtime/ingest.lock
       RUNTIME_CONFIG_PATH: rag_runtime/runtime_config.json
       METRICS_PATH: metrics
+      AUDIT_LOG_PATH: audit_logs
     volumes:
       - ${FAISS_INDEX_VOLUME:-rag_faiss_index}:/app/faiss_index
       - ${DOCS_VOLUME:-rag_docs}:/app/docs
       - ${METRICS_VOLUME:-rag_metrics}:/app/metrics
+      - ${AUDIT_LOG_VOLUME:-rag_audit_logs}:/app/audit_logs
       - ${RUNTIME_VOLUME:-rag_runtime}:/app/rag_runtime
     healthcheck:
       test:
@@ -83,10 +87,12 @@ services:
       LOCK_PATH: rag_runtime/ingest.lock
       RUNTIME_CONFIG_PATH: rag_runtime/runtime_config.json
       METRICS_PATH: metrics
+      AUDIT_LOG_PATH: audit_logs
     volumes:
       - ${FAISS_INDEX_VOLUME:-rag_faiss_index}:/app/faiss_index
       - ${DOCS_VOLUME:-rag_docs}:/app/docs
       - ${METRICS_VOLUME:-rag_metrics}:/app/metrics
+      - ${AUDIT_LOG_VOLUME:-rag_audit_logs}:/app/audit_logs
       - ${RUNTIME_VOLUME:-rag_runtime}:/app/rag_runtime
     healthcheck:
       test:
@@ -105,4 +111,5 @@ volumes:
   rag_docs:
   rag_faiss_index:
   rag_metrics:
+  rag_audit_logs:
   rag_runtime:

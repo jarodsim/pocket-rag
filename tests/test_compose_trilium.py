@@ -124,6 +124,7 @@ def test_secret_example_and_ignore_rules_are_safe():
         "CACHE_FLUSH_INTERVAL",
         "METRICS_ENABLED",
         "METRICS_RETENTION_DAYS",
+        "AUDIT_LOG_ENABLED",
         "API_BIND_HOST",
         "MCP_BIND_HOST",
     ):
@@ -145,9 +146,9 @@ def test_secret_example_and_ignore_rules_are_safe():
 
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     dockerignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
-    assert {".env.api", ".env.mcp", ".env.trilium", "rag_runtime/", ".pytest_cache/"} <= set(gitignore)
+    assert {".env.api", ".env.mcp", ".env.trilium", "audit_logs/", "rag_runtime/", ".pytest_cache/"} <= set(gitignore)
     assert {".env", ".env.api", ".env.mcp", ".env.trilium", "docs/", "faiss_index/",
-            "metrics/", "rag_runtime/"} <= set(dockerignore)
+            "metrics/", "audit_logs/", "rag_runtime/"} <= set(dockerignore)
 
 
 def test_secret_env_files_are_isolated_per_service():
@@ -177,6 +178,7 @@ def test_secret_env_files_are_isolated_per_service():
 def test_compose_metrics_path_cannot_diverge_from_shared_mount():
     for name in ("rag-api", "trilium-sync", "mcp-server"):
         assert _services()[name]["environment"]["METRICS_PATH"] == "metrics"
+        assert _services()[name]["environment"]["AUDIT_LOG_PATH"] == "audit_logs"
 
 
 def test_both_services_use_shared_cache_and_lock_paths():
@@ -194,12 +196,13 @@ def test_both_services_use_shared_cache_and_lock_paths():
 def test_both_services_share_documents_index_metrics_and_cache_parent():
     compose = _compose()
     services = compose["services"]
-    expected_volumes = {"rag_docs", "rag_faiss_index", "rag_metrics", "rag_runtime"}
+    expected_volumes = {"rag_docs", "rag_faiss_index", "rag_metrics", "rag_audit_logs", "rag_runtime"}
     assert expected_volumes <= set(compose.get("volumes") or {})
     shared = {
         "${DOCS_VOLUME:-rag_docs}:/app/docs",
         "${FAISS_INDEX_VOLUME:-rag_faiss_index}:/app/faiss_index",
         "${METRICS_VOLUME:-rag_metrics}:/app/metrics",
+        "${AUDIT_LOG_VOLUME:-rag_audit_logs}:/app/audit_logs",
         "${RUNTIME_VOLUME:-rag_runtime}:/app/rag_runtime",
     }
     for name in ("rag-api", "trilium-sync", "mcp-server"):

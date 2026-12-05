@@ -577,6 +577,141 @@
       color: var(--error-text);
     }
 
+    /* Painel de auditoria (log de operações append-only) */
+    .audit-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+
+    .audit-filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .audit-search {
+      min-height: 34px;
+      min-width: 210px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      padding: 0.35rem 0.65rem;
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    .audit-search:focus {
+      border-color: var(--accent);
+    }
+
+    .audit-meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .audit-verify-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .audit-verify-status.valid { color: var(--success); }
+    .audit-verify-status.invalid { color: var(--error-text); }
+
+    .audit-notice {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .audit-notice.warn {
+      border-color: color-mix(in oklch, var(--error) 45%, var(--border));
+      background: var(--error-soft);
+      color: var(--error-text);
+    }
+
+    table.audit-table th,
+    table.audit-table td {
+      text-align: left;
+      vertical-align: top;
+    }
+
+    table.audit-table th.num,
+    table.audit-table td.num {
+      text-align: right;
+    }
+
+    .src-tag {
+      display: inline-block;
+      padding: 0.12rem 0.45rem;
+      border-radius: var(--r-xs);
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text-secondary);
+    }
+
+    .src-tag.mcp {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .audit-details-cell {
+      max-width: 380px;
+      white-space: normal;
+      word-break: break-word;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .audit-hash {
+      display: block;
+      margin-top: 0.18rem;
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    .audit-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.25rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .audit-pager-btns {
+      display: flex;
+      gap: 0.4rem;
+    }
+
     /* Skeleton de carregamento */
     .skel {
       background: linear-gradient(90deg, var(--bg) 0%, var(--surface-elevated) 50%, var(--bg) 100%);
@@ -783,6 +918,16 @@
         display: none;
       }
 
+      .audit-filters {
+        width: 100%;
+      }
+
+      .audit-search {
+        width: 100%;
+        min-height: 44px;
+        font-size: 16px;
+      }
+
       .modal-backdrop {
         padding: 0;
         align-items: flex-end;
@@ -823,7 +968,7 @@
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
           <span>Chat</span>
         </a>
-        <h1>Métricas de performance</h1>
+        <h1>Métricas e auditoria</h1>
         <span class="updated-at" id="updated-at" aria-live="polite"></span>
       </div>
 
@@ -909,6 +1054,53 @@
         </div>
         <div class="chart-wrap" id="chart-errors"><div class="skel skel-chart"></div></div>
       </article>
+    </section>
+
+    <section class="panel" id="audit-section" aria-label="Log de operações">
+      <div class="audit-toolbar">
+        <div class="panel-title-wrap">
+          <h2>Log de operações (append-only)</h2>
+          <p class="panel-sub">Registro imutável com cadeia SHA-256 de chamadas MCP, API, sincronização e ingestão</p>
+        </div>
+        <div class="audit-filters">
+          <select id="audit-source" class="ctrl-select" aria-label="Filtrar por origem">
+            <option value="">Todas as origens</option>
+            <option value="mcp">MCP</option>
+            <option value="api">API</option>
+            <option value="sync">Sync</option>
+            <option value="ingest">Ingest CLI</option>
+            <option value="system">Sistema</option>
+          </select>
+          <select id="audit-status" class="ctrl-select" aria-label="Filtrar por status">
+            <option value="">Todos os status</option>
+            <option value="ok">Sucesso (ok)</option>
+            <option value="denied">Negado (denied)</option>
+            <option value="error">Erro (error)</option>
+          </select>
+          <input type="search" id="audit-search" class="audit-search" placeholder="Filtrar ação, ator ou detalhes..." aria-label="Filtrar log de operações" />
+          <button id="audit-verify-btn" class="btn" type="button" title="Verificar integridade da cadeia SHA-256">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>Verificar integridade</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="audit-meta-bar">
+        <span id="audit-summary-text">Carregando log de operações...</span>
+        <span id="audit-verify-status" class="audit-verify-status" aria-live="polite"></span>
+      </div>
+
+      <div id="audit-notice" class="audit-notice" hidden></div>
+
+      <div class="scroll"><table id="audit-table" class="audit-table"></table></div>
+
+      <div class="audit-pager" id="audit-pager" hidden>
+        <span id="audit-page-info"></span>
+        <div class="audit-pager-btns">
+          <button id="audit-prev-btn" class="btn" type="button">Anterior</button>
+          <button id="audit-next-btn" class="btn" type="button">Próxima</button>
+        </div>
+      </div>
     </section>
 
     <section class="panel" aria-label="Tempo por etapa">
@@ -1267,8 +1459,175 @@
         }
       }
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+      if (!res.ok) {
+        const err = new Error(data.detail || `Erro HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
       return data;
+    }
+
+    /* --- Log de Operações (Append-Only) --- */
+    const AUDIT_PAGE_SIZE = 50;
+    let auditOffset = 0;
+    let auditTotalMatched = 0;
+
+    function fmtAuditActor(actor) {
+      if (!actor || typeof actor !== "object") return "-";
+      const parts = [actor.role || "-"];
+      if (actor.transport) parts.push(actor.transport);
+      if (actor.client) parts.push(actor.client);
+      return parts.join(" · ");
+    }
+
+    function fmtAuditDetails(details) {
+      if (!details || typeof details !== "object") return "-";
+      const keys = Object.keys(details);
+      if (!keys.length) return "-";
+      const pairs = keys.map((k) => {
+        const v = details[k];
+        const txt = typeof v === "object" && v !== null ? JSON.stringify(v) : String(v);
+        return `${k}=${txt}`;
+      });
+      const joined = pairs.join(" · ");
+      return joined.length > 260 ? joined.slice(0, 257) + "..." : joined;
+    }
+
+    async function loadAudit({ resetOffset = false } = {}) {
+      if (resetOffset) auditOffset = 0;
+      const range = $("range").value;
+      const source = $("audit-source").value;
+      const status = $("audit-status").value;
+      const search = $("audit-search").value.trim();
+      const noticeEl = $("audit-notice");
+      const summaryEl = $("audit-summary-text");
+      const pagerEl = $("audit-pager");
+
+      const params = new URLSearchParams({
+        range,
+        limit: String(AUDIT_PAGE_SIZE),
+        offset: String(auditOffset),
+        order: "desc",
+      });
+      if (source) params.set("source", source);
+      if (status) params.set("status", status);
+      if (search) params.set("search", search);
+
+      let data;
+      try {
+        data = await apiFetchJson(`/audit?${params.toString()}`);
+      } catch (e) {
+        if (e.status === 403) {
+          summaryEl.textContent = "Acesso restrito a administradores.";
+          noticeEl.className = "audit-notice";
+          noticeEl.hidden = false;
+          noticeEl.innerHTML =
+            '<span>O log de operações requer token de administrador (<code>API_TOKEN</code>).</span>' +
+            '<button type="button" id="audit-switch-token-btn" class="btn">Informar token admin</button>';
+          $("audit-switch-token-btn").addEventListener("click", async () => {
+            const tok = await requestApiToken();
+            if (tok) {
+              load();
+            }
+          });
+          $("audit-table").innerHTML = "";
+          pagerEl.hidden = true;
+          return;
+        }
+        summaryEl.textContent = `Falha ao carregar log de operações (${e.message}).`;
+        noticeEl.hidden = true;
+        pagerEl.hidden = true;
+        return;
+      }
+
+      auditTotalMatched = data.total_matched || 0;
+      const bySource = data.summary?.by_source || {};
+      const srcSummary = Object.entries(bySource)
+        .map(([k, v]) => `${k.toUpperCase()}: ${fmtInt(v)}`)
+        .join(" · ");
+      summaryEl.textContent =
+        `${fmtInt(auditTotalMatched)} de ${fmtInt(data.total_entries)} evento(s)` +
+        (srcSummary ? ` · ${srcSummary}` : "") +
+        (data.enabled === false ? " · (registro desabilitado via AUDIT_LOG_ENABLED=false)" : "");
+
+      if (data.corrupted_lines > 0) {
+        noticeEl.className = "audit-notice warn";
+        noticeEl.hidden = false;
+        noticeEl.textContent = `Atenção: ${data.corrupted_lines} linha(s) corrompida(s) detectada(s) em operations.jsonl. Execute "Verificar integridade" para detalhes.`;
+      } else {
+        noticeEl.hidden = true;
+      }
+
+      const entries = data.entries || [];
+      const tableEl = $("audit-table");
+      if (!entries.length) {
+        tableEl.innerHTML = '<tbody><tr><td class="empty">Nenhuma operação registrada para os filtros selecionados.</td></tr></tbody>';
+        pagerEl.hidden = true;
+        return;
+      }
+
+      const headers = ["Seq", "Quando", "Origem", "Ação", "Status", "Ator", "Duração", "Detalhes"];
+      const rowsHtml = entries.map((ev) => {
+        const st = String(ev.status || "ok");
+        const dotCls = st === "ok" ? "ok" : st === "denied" ? "warn" : "err";
+        const src = String(ev.source || "system");
+        const shortHash = ev.entry_hash ? String(ev.entry_hash).slice(0, 12) : "-";
+        const when = ev.ts ? new Date(ev.ts * 1000).toLocaleString("pt-BR") : esc(ev.ts_iso);
+        return (
+          "<tr>" +
+          `<td>#${esc(ev.seq)}</td>` +
+          `<td>${esc(when)}</td>` +
+          `<td><span class="src-tag ${src === "mcp" ? "mcp" : ""}">${esc(src.toUpperCase())}</span></td>` +
+          `<td>${esc(ev.action)}</td>` +
+          `<td><span class="outcome-cell"><span class="status-dot ${dotCls}"></span>${esc(st)}</span></td>` +
+          `<td>${esc(fmtAuditActor(ev.actor))}</td>` +
+          `<td class="num">${fmtMs(ev.duration_ms)}</td>` +
+          `<td class="audit-details-cell">${esc(fmtAuditDetails(ev.details))}<span class="audit-hash" title="SHA-256: ${esc(ev.entry_hash)}">sha256:${esc(shortHash)}</span></td>` +
+          "</tr>"
+        );
+      });
+
+      tableEl.innerHTML =
+        "<thead><tr>" +
+        headers.map((h, i) => `<th${i === 6 ? ' class="num"' : ""}>${h}</th>`).join("") +
+        "</tr></thead><tbody>" +
+        rowsHtml.join("") +
+        "</tbody>";
+
+      const totalPages = Math.max(1, Math.ceil(auditTotalMatched / AUDIT_PAGE_SIZE));
+      const curPage = Math.floor(auditOffset / AUDIT_PAGE_SIZE) + 1;
+      if (totalPages > 1) {
+        pagerEl.hidden = false;
+        $("audit-page-info").textContent = `Página ${curPage} de ${totalPages}`;
+        $("audit-prev-btn").disabled = auditOffset <= 0;
+        $("audit-next-btn").disabled = auditOffset + AUDIT_PAGE_SIZE >= auditTotalMatched;
+      } else {
+        pagerEl.hidden = true;
+      }
+    }
+
+    async function verifyAuditIntegrity() {
+      const btn = $("audit-verify-btn");
+      const statusEl = $("audit-verify-status");
+      btn.disabled = true;
+      statusEl.className = "audit-verify-status";
+      statusEl.textContent = "Verificando cadeia SHA-256...";
+      try {
+        const report = await apiFetchJson("/audit/verify");
+        if (report.valid) {
+          statusEl.className = "audit-verify-status valid";
+          statusEl.innerHTML = `<span class="status-dot ok"></span><span>Cadeia íntegra · ${fmtInt(report.total_entries)} entrada(s)</span>`;
+        } else {
+          statusEl.className = "audit-verify-status invalid";
+          statusEl.innerHTML = `<span class="status-dot err"></span><span>Adulteração/corrupção detectada · ${fmtInt(report.error_count)} erro(s)</span>`;
+        }
+        loadAudit();
+      } catch (e) {
+        statusEl.className = "audit-verify-status invalid";
+        statusEl.textContent = `Falha na verificação: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     function renderChartsFromCache() {
@@ -1411,6 +1770,7 @@
       );
 
       $("updated-at").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      loadAudit();
     }
 
     // Re-renderizar SVGs ao redimensionar para manter textos e proporções nítidos em qualquer largura
@@ -1428,10 +1788,28 @@
       if ($("auto").checked) timer = setInterval(load, 30000);
     }
 
-    $("range").addEventListener("change", load);
+    let auditSearchTimer = null;
+    $("range").addEventListener("change", () => { auditOffset = 0; load(); });
     $("refresh").addEventListener("click", load);
     $("error-retry-btn").addEventListener("click", load);
     $("auto").addEventListener("change", schedule);
+    $("audit-source").addEventListener("change", () => loadAudit({ resetOffset: true }));
+    $("audit-status").addEventListener("change", () => loadAudit({ resetOffset: true }));
+    $("audit-search").addEventListener("input", () => {
+      clearTimeout(auditSearchTimer);
+      auditSearchTimer = setTimeout(() => loadAudit({ resetOffset: true }), 250);
+    });
+    $("audit-verify-btn").addEventListener("click", verifyAuditIntegrity);
+    $("audit-prev-btn").addEventListener("click", () => {
+      auditOffset = Math.max(0, auditOffset - AUDIT_PAGE_SIZE);
+      loadAudit();
+    });
+    $("audit-next-btn").addEventListener("click", () => {
+      if (auditOffset + AUDIT_PAGE_SIZE < auditTotalMatched) {
+        auditOffset += AUDIT_PAGE_SIZE;
+        loadAudit();
+      }
+    });
 
     load();
     schedule();

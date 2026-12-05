@@ -126,6 +126,8 @@ def test_middleware_allows_public_routes_without_token(method, path):
         ("POST", "/ingest"),
         ("POST", "/documents/import"),
         ("DELETE", "/documents"),
+        ("GET", "/audit"),
+        ("GET", "/audit/verify"),
         ("GET", "/openapi.json"),
     ],
 )
@@ -191,6 +193,8 @@ def test_middleware_allows_readonly_token_on_readonly_routes(method, path):
         ("POST", "/ingest"),
         ("POST", "/documents/import"),
         ("DELETE", "/documents"),
+        ("GET", "/audit"),
+        ("GET", "/audit/verify"),
         ("GET", "/docs"),
         ("GET", "/openapi.json"),
         ("POST", "/some-future-admin-endpoint"),
@@ -334,9 +338,13 @@ def test_main_registers_auth_middleware_and_all_mutating_routes_require_admin():
     policy = load_api_auth_policy({"API_TOKEN": "a", "API_READONLY_TOKEN": "r"})
     for method, path, fn_name in routes:
         role = policy.required_role(method, path)
-        if method in {"PUT", "DELETE", "PATCH"} or (method == "POST" and path != "/query"):
+        if (
+            method in {"PUT", "DELETE", "PATCH"}
+            or (method == "POST" and path != "/query")
+            or path in {"/audit", "/audit/verify"}
+        ):
             assert role == "admin", (
-                f"Mutating route {method} {path} ({fn_name}) must require admin, got {role}"
+                f"Sensitive/mutating route {method} {path} ({fn_name}) must require admin, got {role}"
             )
         elif path in {"/", "/dashboard", "/health"}:
             assert role == "public", f"{method} {path} should be public, got {role}"

@@ -19,6 +19,7 @@ from langchain_text_splitters import (
 )
 import requests
 
+from app.audit_log import audit_operation
 from app.cache import apply_pending
 from app.metrics import record, timed
 import app.config as config
@@ -790,11 +791,18 @@ def delete_document_target(raw_path: str) -> tuple[str, int]:
 
 
 def main() -> None:
-    try:
-        with FileLock(str(LOCK_PATH), timeout=0):
-            _run()
-    except Timeout:
-        raise SystemExit("Outra ingestão já está em execução.")
+    with audit_operation(
+        "ingest",
+        "ingest.cli",
+        actor={"role": "system", "transport": "cli"},
+    ) as audit:
+        try:
+            with FileLock(str(LOCK_PATH), timeout=0):
+                _run()
+            audit["details"]["docs_count"] = count_documents()
+        except Timeout:
+            audit["details"]["reason"] = "lock_timeout"
+            raise SystemExit("Outra ingestão já está em execução.")
 
 
 if __name__ == "__main__":

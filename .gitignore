@@ -13,6 +13,7 @@ faiss_index/
 faiss_cache/
 rag_runtime/
 metrics/
+audit_logs/
 .ingest.lock
 .faiss_cache.lock
 !index.html

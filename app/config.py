@@ -25,6 +25,7 @@ PREVIOUS = INDEX_PATH / "PREVIOUS"
 LOCK_PATH = Path(os.getenv("LOCK_PATH", ".ingest.lock"))
 CACHE_LOCK_PATH = Path(os.getenv("CACHE_LOCK_PATH", ".faiss_cache.lock"))
 METRICS_PATH = Path(os.getenv("METRICS_PATH", "metrics"))
+AUDIT_LOG_PATH = Path(os.getenv("AUDIT_LOG_PATH", "audit_logs"))
 RUNTIME_CONFIG_PATH = Path(
     os.getenv("RUNTIME_CONFIG_PATH", "rag_runtime/runtime_config.json")
 )
@@ -177,6 +178,7 @@ METRICS_ENABLED = _parse_bool(_RAW_ENV["METRICS_ENABLED"])
 METRICS_RETENTION_DAYS = int(_RAW_ENV["METRICS_RETENTION_DAYS"])
 if METRICS_RETENTION_DAYS < 0:
     raise ValueError("METRICS_RETENTION_DAYS deve ser maior ou igual a 0")
+AUDIT_LOG_ENABLED = _parse_bool(os.getenv("AUDIT_LOG_ENABLED", "true"))
 
 if RAG_PROMPT_TEMPLATE and (
     "{context}" not in RAG_PROMPT_TEMPLATE or "{question}" not in RAG_PROMPT_TEMPLATE

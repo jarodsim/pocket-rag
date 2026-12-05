@@ -3,13 +3,22 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 import hmac
 import json
 import os
 from typing import Any
 
+from app.audit_log import record_operation
+
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
+
+_CURRENT_API_ROLE: ContextVar[str | None] = ContextVar("api_role", default=None)
+_CURRENT_API_CLIENT: ContextVar[str | None] = ContextVar("api_client", default=None)
+_CURRENT_API_USER_AGENT: ContextVar[str | None] = ContextVar(
+    "api_user_agent", default=None
+)
 
 PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
@@ -142,6 +151,33 @@ def _extract_header(scope: Mapping[str, Any], name: bytes) -> str | None:
     return None
 
 
+def _extract_client(scope: Mapping[str, Any]) -> str | None:
+    forwarded = _extract_header(scope, b"x-forwarded-for")
+    if forwarded:
+        first = forwarded.split(",", 1)[0].strip()
+        if first:
+            return first
+    client = scope.get("client")
+    if isinstance(client, (tuple, list)) and client and client[0]:
+        return str(client[0])
+    return None
+
+
+def get_current_api_actor() -> dict[str, str]:
+    """Return sanitized actor metadata for the current rag-api request."""
+    actor: dict[str, str] = {
+        "role": _CURRENT_API_ROLE.get() or "unauthenticated",
+        "transport": "http",
+    }
+    client = _CURRENT_API_CLIENT.get()
+    if client:
+        actor["client"] = client
+    ua = _CURRENT_API_USER_AGENT.get()
+    if ua:
+        actor["user_agent"] = ua
+    return actor
+
+
 async def _send_json_error(
     send: Any,
     status: int,
@@ -177,31 +213,108 @@ class APIBearerAuthMiddleware:
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         scope_type = scope.get("type")
-        if scope_type not in ("http", "websocket") or not self.policy.enforced:
+        if scope_type not in ("http", "websocket"):
             await self.app(scope, receive, send)
+            return
+
+        client = _extract_client(scope)
+        user_agent = _extract_header(scope, b"user-agent")
+        method = (scope.get("method") or "").upper()
+        path = scope.get("path") or ""
+
+        if not self.policy.enforced:
+            role_token = _CURRENT_API_ROLE.set("unauthenticated")
+            client_token = _CURRENT_API_CLIENT.set(client)
+            ua_token = _CURRENT_API_USER_AGENT.set(user_agent)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                _CURRENT_API_USER_AGENT.reset(ua_token)
+                _CURRENT_API_CLIENT.reset(client_token)
+                _CURRENT_API_ROLE.reset(role_token)
             return
 
         if scope_type == "websocket":
             role = self.policy.authenticate(_extract_header(scope, b"authorization"))
             if role is None:
+                record_operation(
+                    "api",
+                    f"WS {path or '/'}",
+                    status="denied",
+                    actor={
+                        "role": "anonymous",
+                        "transport": "websocket",
+                        "client": client,
+                        "user_agent": user_agent,
+                    },
+                    details={
+                        "ws_close_code": 4401,
+                        "reason": "invalid_or_missing_bearer_token",
+                    },
+                )
                 await send({"type": "websocket.close", "code": 4401})
                 return
             if role != "admin":
+                record_operation(
+                    "api",
+                    f"WS {path or '/'}",
+                    status="denied",
+                    actor={
+                        "role": role,
+                        "transport": "websocket",
+                        "client": client,
+                        "user_agent": user_agent,
+                    },
+                    details={
+                        "ws_close_code": 4403,
+                        "required_role": "admin",
+                        "reason": "admin_token_required",
+                    },
+                )
                 await send({"type": "websocket.close", "code": 4403})
                 return
-            await self.app(scope, receive, send)
+            role_token = _CURRENT_API_ROLE.set(role)
+            client_token = _CURRENT_API_CLIENT.set(client)
+            ua_token = _CURRENT_API_USER_AGENT.set(user_agent)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                _CURRENT_API_USER_AGENT.reset(ua_token)
+                _CURRENT_API_CLIENT.reset(client_token)
+                _CURRENT_API_ROLE.reset(role_token)
             return
 
-        needed = self.policy.required_role(
-            scope.get("method", ""),
-            scope.get("path", ""),
-        )
+        needed = self.policy.required_role(method, path)
         if needed == "public":
-            await self.app(scope, receive, send)
+            role_token = _CURRENT_API_ROLE.set("public")
+            client_token = _CURRENT_API_CLIENT.set(client)
+            ua_token = _CURRENT_API_USER_AGENT.set(user_agent)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                _CURRENT_API_USER_AGENT.reset(ua_token)
+                _CURRENT_API_CLIENT.reset(client_token)
+                _CURRENT_API_ROLE.reset(role_token)
             return
 
         role = self.policy.authenticate(_extract_header(scope, b"authorization"))
         if role is None:
+            record_operation(
+                "api",
+                f"{method} {path}".strip(),
+                status="denied",
+                actor={
+                    "role": "anonymous",
+                    "transport": "http",
+                    "client": client,
+                    "user_agent": user_agent,
+                },
+                details={
+                    "http_status": 401,
+                    "required_role": needed,
+                    "reason": "invalid_or_missing_bearer_token",
+                },
+            )
             await _send_json_error(
                 send,
                 401,
@@ -212,6 +325,22 @@ class APIBearerAuthMiddleware:
             return
 
         if needed == "admin" and role != "admin":
+            record_operation(
+                "api",
+                f"{method} {path}".strip(),
+                status="denied",
+                actor={
+                    "role": role,
+                    "transport": "http",
+                    "client": client,
+                    "user_agent": user_agent,
+                },
+                details={
+                    "http_status": 403,
+                    "required_role": needed,
+                    "reason": "admin_token_required",
+                },
+            )
             await _send_json_error(
                 send,
                 403,
@@ -220,4 +349,12 @@ class APIBearerAuthMiddleware:
             )
             return
 
-        await self.app(scope, receive, send)
+        role_token = _CURRENT_API_ROLE.set(role)
+        client_token = _CURRENT_API_CLIENT.set(client)
+        ua_token = _CURRENT_API_USER_AGENT.set(user_agent)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _CURRENT_API_USER_AGENT.reset(ua_token)
+            _CURRENT_API_CLIENT.reset(client_token)
+            _CURRENT_API_ROLE.reset(role_token)
