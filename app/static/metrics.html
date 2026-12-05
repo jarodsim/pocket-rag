@@ -657,6 +657,21 @@
       vertical-align: top;
     }
 
+    .audit-scroll {
+      max-height: min(520px, 60vh);
+      overflow: auto;
+      scrollbar-gutter: stable;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-md);
+      margin: 0;
+      padding: 0;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .audit-scroll thead th {
+      background: var(--surface-elevated);
+    }
+
     table.audit-table th.num,
     table.audit-table td.num {
       text-align: right;
@@ -1077,6 +1092,14 @@
             <option value="denied">Negado (denied)</option>
             <option value="error">Erro (error)</option>
           </select>
+          <select id="audit-limit" class="ctrl-select" aria-label="Limite de registros por página">
+            <option value="10" selected>10 / pág.</option>
+            <option value="25">25 / pág.</option>
+            <option value="50">50 / pág.</option>
+            <option value="100">100 / pág.</option>
+            <option value="250">250 / pág.</option>
+            <option value="500">500 / pág.</option>
+          </select>
           <input type="search" id="audit-search" class="audit-search" placeholder="Filtrar ação, ator ou detalhes..." aria-label="Filtrar log de operações" />
           <button id="audit-verify-btn" class="btn" type="button" title="Verificar integridade da cadeia SHA-256">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
@@ -1092,7 +1115,7 @@
 
       <div id="audit-notice" class="audit-notice" hidden></div>
 
-      <div class="scroll"><table id="audit-table" class="audit-table"></table></div>
+      <div class="audit-scroll"><table id="audit-table" class="audit-table"></table></div>
 
       <div class="audit-pager" id="audit-pager" hidden>
         <span id="audit-page-info"></span>
@@ -1468,9 +1491,13 @@
     }
 
     /* --- Log de Operações (Append-Only) --- */
-    const AUDIT_PAGE_SIZE = 50;
     let auditOffset = 0;
     let auditTotalMatched = 0;
+
+    function getAuditPageSize() {
+      const parsed = parseInt($("audit-limit")?.value || "10", 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 10;
+    }
 
     function fmtAuditActor(actor) {
       if (!actor || typeof actor !== "object") return "-";
@@ -1503,9 +1530,10 @@
       const summaryEl = $("audit-summary-text");
       const pagerEl = $("audit-pager");
 
+      const pageSize = getAuditPageSize();
       const params = new URLSearchParams({
         range,
-        limit: String(AUDIT_PAGE_SIZE),
+        limit: String(pageSize),
         offset: String(auditOffset),
         order: "desc",
       });
@@ -1594,13 +1622,13 @@
         rowsHtml.join("") +
         "</tbody>";
 
-      const totalPages = Math.max(1, Math.ceil(auditTotalMatched / AUDIT_PAGE_SIZE));
-      const curPage = Math.floor(auditOffset / AUDIT_PAGE_SIZE) + 1;
+      const totalPages = Math.max(1, Math.ceil(auditTotalMatched / pageSize));
+      const curPage = Math.floor(auditOffset / pageSize) + 1;
       if (totalPages > 1) {
         pagerEl.hidden = false;
         $("audit-page-info").textContent = `Página ${curPage} de ${totalPages}`;
         $("audit-prev-btn").disabled = auditOffset <= 0;
-        $("audit-next-btn").disabled = auditOffset + AUDIT_PAGE_SIZE >= auditTotalMatched;
+        $("audit-next-btn").disabled = auditOffset + pageSize >= auditTotalMatched;
       } else {
         pagerEl.hidden = true;
       }
@@ -1795,18 +1823,20 @@
     $("auto").addEventListener("change", schedule);
     $("audit-source").addEventListener("change", () => loadAudit({ resetOffset: true }));
     $("audit-status").addEventListener("change", () => loadAudit({ resetOffset: true }));
+    $("audit-limit").addEventListener("change", () => loadAudit({ resetOffset: true }));
     $("audit-search").addEventListener("input", () => {
       clearTimeout(auditSearchTimer);
       auditSearchTimer = setTimeout(() => loadAudit({ resetOffset: true }), 250);
     });
     $("audit-verify-btn").addEventListener("click", verifyAuditIntegrity);
     $("audit-prev-btn").addEventListener("click", () => {
-      auditOffset = Math.max(0, auditOffset - AUDIT_PAGE_SIZE);
+      auditOffset = Math.max(0, auditOffset - getAuditPageSize());
       loadAudit();
     });
     $("audit-next-btn").addEventListener("click", () => {
-      if (auditOffset + AUDIT_PAGE_SIZE < auditTotalMatched) {
-        auditOffset += AUDIT_PAGE_SIZE;
+      const pageSize = getAuditPageSize();
+      if (auditOffset + pageSize < auditTotalMatched) {
+        auditOffset += pageSize;
         loadAudit();
       }
     });

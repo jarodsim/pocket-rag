@@ -3003,6 +3003,40 @@
     const ICON_REFRESH = '<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>';
     const ICON_FILE = '<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6"/></svg>';
 
+    async function copyTextToClipboard(text) {
+      const value = String(text ?? "");
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function" && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(value);
+          return true;
+        } catch (_) {
+          // Fallback abaixo para HTTP sem TLS, permissões ou iframes
+        }
+      }
+      const ta = document.createElement("textarea");
+      ta.value = value;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      ta.style.left = "-9999px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      const prevFocus = document.activeElement;
+      try {
+        ta.focus({ preventScroll: true });
+        ta.select();
+        ta.setSelectionRange(0, value.length);
+        return document.execCommand("copy");
+      } catch (_) {
+        return false;
+      } finally {
+        document.body.removeChild(ta);
+        if (prevFocus && typeof prevFocus.focus === "function") {
+          try { prevFocus.focus({ preventScroll: true }); } catch (_) {}
+        }
+      }
+    }
+
     const CONFIG_KEYS = [
       "CACHE_ENABLED",
       "CACHE_DISTANCE_THRESHOLD",
@@ -3427,12 +3461,12 @@
       const cfg = readConfigFromForm();
       const lines = CONFIG_KEYS.map((k) => `${k}=${cfg[k]}`);
       const prev = copyEnvBtn.textContent;
-      try {
-        await navigator.clipboard.writeText(lines.join("\n"));
+      const ok = await copyTextToClipboard(lines.join("\n"));
+      if (ok) {
         copyEnvBtn.innerHTML = `${ICON_CHECK} Copiado`;
         showToast("Variáveis .env copiadas.");
         setTimeout(() => { copyEnvBtn.textContent = prev; }, 1800);
-      } catch (_) {
+      } else {
         showToast("Não foi possível copiar automaticamente.", "err");
       }
     });
@@ -4008,11 +4042,11 @@
           copyBtn.className = "code-copy-btn";
           copyBtn.innerHTML = `${ICON_COPY} Copiar`;
           copyBtn.addEventListener("click", async () => {
-            try {
-              await navigator.clipboard.writeText(codeText);
+            const ok = await copyTextToClipboard(codeText);
+            if (ok) {
               copyBtn.innerHTML = `${ICON_CHECK} Copiado`;
               setTimeout(() => { copyBtn.innerHTML = `${ICON_COPY} Copiar`; }, 1800);
-            } catch (_) {}
+            }
           });
 
           head.append(langSpan, copyBtn);
@@ -4401,15 +4435,20 @@
         copyBtn.className = "mini-btn";
         copyBtn.innerHTML = `${ICON_COPY} Copiar`;
         copyBtn.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(rawAnswer);
+          const ok = await copyTextToClipboard(rawAnswer);
+          if (ok) {
             copyBtn.classList.add("done");
             copyBtn.innerHTML = `${ICON_CHECK} Copiado`;
             setTimeout(() => {
               copyBtn.classList.remove("done");
               copyBtn.innerHTML = `${ICON_COPY} Copiar`;
             }, 1800);
-          } catch (_) {}
+          } else {
+            copyBtn.textContent = "Falha ao copiar";
+            setTimeout(() => {
+              copyBtn.innerHTML = `${ICON_COPY} Copiar`;
+            }, 1800);
+          }
         });
         actionsBar.appendChild(copyBtn);
 

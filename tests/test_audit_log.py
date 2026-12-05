@@ -772,10 +772,33 @@ def test_trilium_sync_logs_cycles_and_errors(isolated_audit, tmp_path, monkeypat
     assert audit_log.verify_chain()["valid"] is True
 
 
+def test_query_operations_default_limit_is_10(isolated_audit):
+    for i in range(15):
+        audit_log.record_operation("mcp", f"op_{i}")
+
+    res = audit_log.query_operations()
+    assert res["limit"] == 10
+    assert res["total_matched"] == 15
+    assert len(res["entries"]) == 10
+    assert [e["seq"] for e in res["entries"]] == list(range(15, 5, -1))
+
+
 def test_dashboard_html_includes_readonly_audit_section_without_delete_controls():
     html = (ROOT / "app" / "static" / "metrics.html").read_text(encoding="utf-8")
     assert 'id="audit-section"' in html
+    assert 'id="audit-limit"' in html
+    assert '<option value="10" selected>' in html
+    assert 'class="audit-scroll"' in html
     assert "/audit?" in html
     assert "/audit/verify" in html
     assert "audit-verify-btn" in html
     assert "DELETE" not in html
+
+
+def test_chat_html_copy_has_non_secure_http_fallback():
+    html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
+    assert "async function copyTextToClipboard(text)" in html
+    assert 'document.execCommand("copy")' in html
+    assert "await copyTextToClipboard(rawAnswer)" in html
+    assert "await copyTextToClipboard(codeText)" in html
+    assert 'await copyTextToClipboard(lines.join("\\n"))' in html
