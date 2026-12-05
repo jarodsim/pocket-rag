@@ -150,7 +150,7 @@ def get_audit_log(
     actor_role: str | None = None,
     range: str = "24h",
     search: str | None = None,
-    limit: int = 100,
+    limit: int = 10,
     offset: int = 0,
     order: str = "desc",
 ):
