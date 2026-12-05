@@ -1,0 +1,14 @@
+langchain>=1.5.0,<2.0.0
+langchain-nvidia-ai-endpoints>=1.5.0,<2.0.0
+langchain-cloudflare>=0.4.0,<0.5.0
+langchain-community>=0.4.0,<0.5.0
+langchain-text-splitters>=1.2.0,<2.0.0
+faiss-cpu>=1.16.0,<2.0.0
+python-dotenv>=1.2.0,<2.0.0
+fastapi>=0.165.0,<0.166.0
+python-multipart>=0.0.34,<0.1.0
+uvicorn[standard]>=0.55.0,<0.56.0
+filelock>=4.3.0,<5.0.0
+requests>=2.34.0,<3.0.0
+markdownify>=1.2.0,<2.0.0
+fastmcp>=4.2.0,<5.0.0

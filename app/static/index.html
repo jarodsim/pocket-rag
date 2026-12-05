@@ -1,0 +1,4488 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d2027" />
+  <title>Pocket RAG</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      /* Neutros levemente azulados (escala OKLCH coerente) */
+      --bg: oklch(16.5% 0.008 250);
+      --surface: oklch(20% 0.009 250);
+      --surface-elevated: oklch(23.5% 0.01 250);
+      --surface-hover: oklch(26% 0.011 250);
+      --border: oklch(29.5% 0.01 250);
+      --border-subtle: oklch(25% 0.009 250);
+      --text: oklch(94.5% 0.005 250);
+      --text-secondary: oklch(80% 0.009 250);
+      --muted: oklch(67% 0.012 250);
+
+      /* Um único acento de marca */
+      --accent: oklch(72% 0.12 235);
+      --accent-hover: oklch(77% 0.12 235);
+      --accent-soft: color-mix(in oklch, var(--accent) 13%, transparent);
+      --accent-border: color-mix(in oklch, var(--accent) 38%, transparent);
+      --on-accent: oklch(17% 0.02 250);
+
+      /* Mensagens */
+      --user-msg: oklch(28.5% 0.045 242);
+      --user-msg-border: oklch(37% 0.055 240);
+      --bot-msg: var(--surface);
+
+      /* Semânticas discretas */
+      --error: oklch(64% 0.16 25);
+      --error-soft: color-mix(in oklch, var(--error) 14%, transparent);
+      --error-text: oklch(82% 0.09 25);
+      --success: oklch(68% 0.13 150);
+      --success-soft: color-mix(in oklch, var(--success) 14%, transparent);
+      --success-text: oklch(83% 0.11 150);
+      --warning: oklch(76% 0.13 78);
+      --warning-soft: color-mix(in oklch, var(--warning) 14%, transparent);
+      --warning-text: oklch(85% 0.11 84);
+
+      /* Escala variada de raios */
+      --r-xs: 4px;
+      --r-sm: 6px;
+      --r-md: 8px;
+      --r-lg: 12px;
+      --r-xl: 16px;
+
+      /* Sombras em camadas (ambiente + direta) */
+      --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.22), 0 1px 3px oklch(0% 0 0 / 0.14);
+      --shadow-md: 0 2px 6px oklch(0% 0 0 / 0.26), 0 8px 20px oklch(0% 0 0 / 0.28);
+      --shadow-pop: 0 2px 6px oklch(0% 0 0 / 0.34), 0 16px 40px oklch(0% 0 0 / 0.52);
+
+      /* Tipografia */
+      --font-ui: "Inter", "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "JetBrains Mono", "IBM Plex Mono", SFMono-Regular, Menlo, monospace;
+
+      /* Ritmo de animação */
+      --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --dur-fast: 120ms;
+      --dur-base: 180ms;
+      --dur-panel-in: 220ms;
+      --dur-panel-out: 165ms;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      background-color: var(--bg);
+      overflow-x: clip;
+    }
+
+    body {
+      font-family: var(--font-ui);
+      background-color: var(--bg);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      -webkit-text-size-adjust: 100%;
+      line-height: 1.5;
+    }
+
+    button, a, input, select, textarea, summary, label {
+      touch-action: manipulation;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Link de acessibilidade: Pular para o conteúdo */
+    .skip-link {
+      position: fixed;
+      top: -100px;
+      left: 12px;
+      z-index: 200;
+      background: var(--accent);
+      color: var(--on-accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.55rem 0.9rem;
+      border-radius: var(--r-md);
+      text-decoration: none;
+      box-shadow: var(--shadow-md);
+    }
+
+    .skip-link:focus {
+      top: max(12px, env(safe-area-inset-top));
+    }
+
+    /* Ícones SVG (Lucide, traço 1.75) */
+    .icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .icon-sm {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Cabeçalho principal */
+    header.topbar {
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 25;
+      padding-top: env(safe-area-inset-top);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    .topbar-main {
+      min-height: 54px;
+      padding: 0.45rem clamp(0.75rem, 2.2vw, 1.25rem);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      min-width: 0;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      text-decoration: none;
+      color: var(--text);
+      min-height: 36px;
+      border-radius: var(--r-md);
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--r-sm);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-mark svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-text h1 {
+      font-size: 0.96rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Telemetria discreta (sem pills pesados) */
+    .telemetry-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      padding-left: 0.75rem;
+      border-left: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .telemetry-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      white-space: nowrap;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font: inherit;
+      padding: 0.2rem 0.35rem;
+      border-radius: var(--r-xs);
+    }
+
+    button.telemetry-item {
+      cursor: pointer;
+      transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+    }
+
+    .telemetry-item strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .telemetry-sep {
+      color: var(--border);
+      user-select: none;
+    }
+
+    /* Faixa de telemetria compacta para telas menores */
+    .mobile-telemetry {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.32rem clamp(0.75rem, 2.2vw, 1.25rem);
+      border-top: 1px solid var(--border-subtle);
+      background-color: color-mix(in oklch, var(--bg) 55%, var(--surface));
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .mobile-telemetry-group {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .mobile-telemetry strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .mobile-telemetry-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-family: var(--font-ui);
+      font-weight: 500;
+      padding: 0.25rem 0.2rem;
+      border-radius: var(--r-xs);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Ações do cabeçalho */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    /* Sistema de botões */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.42rem;
+      min-height: 36px;
+      padding: 0.45rem 0.8rem;
+      border-radius: var(--r-md);
+      font-size: 0.83rem;
+      font-weight: 500;
+      line-height: 1;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      transition:
+        color var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-out),
+        border-color var(--dur-fast) var(--ease-out),
+        transform var(--dur-fast) var(--ease-out),
+        opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border-color: transparent;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text-secondary);
+      border-color: var(--border);
+    }
+
+    .btn-secondary.active,
+    .btn-ghost.active {
+      color: var(--accent);
+      border-color: var(--accent-border);
+      background-color: var(--accent-soft);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: var(--on-accent);
+      border-color: transparent;
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    .btn-danger-ghost.confirming {
+      background-color: var(--error-soft);
+      border-color: var(--error);
+      color: var(--error-text);
+      font-weight: 600;
+    }
+
+    .btn-icon {
+      padding: 0;
+      width: 36px;
+      min-width: 36px;
+    }
+
+    .btn-block {
+      width: 100%;
+    }
+
+    .badge-count {
+      background-color: var(--accent);
+      color: var(--on-accent);
+      font-size: 0.68rem;
+      font-weight: 700;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 0.35rem;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+    }
+
+    .badge-count[hidden] {
+      display: none;
+    }
+
+    /* Menu popover de ações secundárias */
+    .menu-wrap {
+      position: relative;
+    }
+
+    .popover-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 224px;
+      background-color: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 0.35rem;
+      box-shadow: var(--shadow-pop);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      transform-origin: top right;
+      opacity: 0;
+      transform: scale(0.96) translateY(-4px);
+      pointer-events: none;
+      transition:
+        opacity var(--dur-panel-out) var(--ease-out),
+        transform var(--dur-panel-out) var(--ease-out);
+    }
+
+    .popover-menu.open {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+      transition-duration: var(--dur-base);
+    }
+
+    .menu-item {
+      width: 100%;
+      min-height: 40px;
+      padding: 0.5rem 0.65rem;
+      border: none;
+      border-radius: var(--r-md);
+      background: transparent;
+      color: var(--text);
+      font-size: 0.84rem;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    }
+
+    .menu-item-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .menu-item-meta {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .menu-item:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .menu-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 0.25rem 0.4rem;
+    }
+
+    .menu-mobile-only {
+      display: none;
+    }
+
+    /* Workspace principal */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .chat-column {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      position: relative;
+    }
+
+    main#chat {
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      padding: clamp(1rem, 2.5vw, 1.75rem) clamp(0.75rem, 3vw, 1.5rem);
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+      width: 100%;
+    }
+
+    .chat-inner {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+      flex: 1;
+    }
+
+    /* Estado vazio (Signature Bet: motivo geométrico de índice vetorial) */
+    .empty-state {
+      margin: auto;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      padding: 1.5rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .empty-motif {
+      width: 72px;
+      height: 72px;
+      margin-bottom: 0.25rem;
+      color: var(--muted);
+    }
+
+    .empty-state h2 {
+      font-size: clamp(1.1rem, 1rem + 0.5vw, 1.3rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      text-wrap: balance;
+    }
+
+    .empty-state p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.55;
+      text-wrap: pretty;
+      max-width: 38ch;
+    }
+
+    .empty-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.55rem;
+      margin-top: 0.5rem;
+      width: 100%;
+    }
+
+    .empty-notice {
+      margin-top: 0.35rem;
+      font-size: 0.78rem;
+      color: var(--warning-text);
+      background: var(--warning-soft);
+      border: 1px solid color-mix(in oklch, var(--warning) 35%, transparent);
+      border-radius: var(--r-md);
+      padding: 0.45rem 0.75rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .empty-notice[hidden] {
+      display: none;
+    }
+
+    /* Mensagens */
+    .message {
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--r-lg);
+      font-size: 0.94rem;
+      line-height: 1.6;
+      max-width: 100%;
+      animation: msg-in var(--dur-base) var(--ease-out);
+    }
+
+    @keyframes msg-in {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background-color: var(--user-msg);
+      border: 1px solid var(--user-msg-border);
+      color: var(--text);
+      padding: 0.72rem 1rem;
+      border-bottom-right-radius: var(--r-xs);
+      max-width: min(85%, 600px);
+    }
+
+    .message.bot {
+      align-self: flex-start;
+      background-color: var(--bot-msg);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: var(--r-xs);
+      padding: 0.95rem 1.1rem;
+      width: 100%;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .message.error {
+      border-color: color-mix(in oklch, var(--error) 65%, transparent);
+      background-color: color-mix(in oklch, var(--error) 6%, var(--surface));
+    }
+
+    .message-body {
+      overflow-wrap: anywhere;
+      max-width: 72ch;
+    }
+
+    .message.user .message-body {
+      white-space: pre-wrap;
+    }
+
+    /* Markdown seguro nas respostas do assistente */
+    .md-content > *:first-child { margin-top: 0; }
+    .md-content > *:last-child { margin-bottom: 0; }
+    .md-content p { margin: 0.55em 0; }
+    .md-content h1, .md-content h2, .md-content h3, .md-content h4 {
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      margin: 0.9em 0 0.35em;
+      line-height: 1.3;
+    }
+    .md-content h1 { font-size: 1.14rem; }
+    .md-content h2 { font-size: 1.04rem; }
+    .md-content h3, .md-content h4 { font-size: 0.96rem; }
+    .md-content ul, .md-content ol {
+      margin: 0.5em 0;
+      padding-left: 1.35rem;
+    }
+    .md-content li { margin: 0.25em 0; }
+    .md-content blockquote {
+      border-left: 2px solid var(--accent-border);
+      padding-left: 0.85rem;
+      color: var(--text-secondary);
+      margin: 0.65em 0;
+    }
+    .md-content code {
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+      background-color: var(--bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-xs);
+      padding: 0.08rem 0.34rem;
+    }
+    .md-content a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-decoration-skip-ink: auto;
+    }
+    .code-block-wrap {
+      margin: 0.7em 0;
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      background-color: var(--bg);
+      overflow: hidden;
+    }
+    .code-block-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.3rem 0.65rem;
+      border-bottom: 1px solid var(--border-subtle);
+      background-color: color-mix(in oklch, var(--surface) 60%, var(--bg));
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .code-copy-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.72rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.4rem;
+      border-radius: var(--r-xs);
+    }
+    .code-block-wrap pre {
+      padding: 0.75rem 0.85rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--text);
+    }
+    .code-block-wrap pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    /* Estado de pensamento/carregamento */
+    .thinking-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+    }
+
+    .thinking-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--accent);
+      flex-shrink: 0;
+      animation: pulse-dot 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 0.35; transform: scale(0.88); }
+      50% { opacity: 1; transform: scale(1.08); }
+    }
+
+    .thinking-elapsed {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    /* Rodapé de metadados e ações da resposta */
+    .msg-footer {
+      margin-top: 0.8rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .msg-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem 0.65rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .status-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background-color: var(--muted);
+    }
+
+    .status-dot.hit { background-color: var(--accent); }
+    .status-dot.ok { background-color: var(--success); }
+    .status-dot.warn { background-color: var(--warning); }
+    .status-dot.err { background-color: var(--error); }
+
+    .sources-list {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      max-width: 240px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      padding: 0.22rem 0.5rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    }
+
+    .source-chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .msg-actions-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .mini-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.32rem;
+      min-height: 30px;
+      padding: 0.28rem 0.58rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: var(--r-sm);
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition:
+        color var(--dur-fast) var(--ease-out),
+        border-color var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-out);
+    }
+
+    .mini-btn.active {
+      color: var(--accent);
+      border-color: var(--accent-border);
+      background-color: var(--accent-soft);
+    }
+
+    .mini-btn.danger.confirming {
+      background-color: var(--error-soft);
+      border-color: var(--error);
+      color: var(--error-text);
+      font-weight: 600;
+    }
+
+    .mini-btn.done {
+      color: var(--success-text);
+      border-color: color-mix(in oklch, var(--success) 50%, transparent);
+    }
+
+    /* Painel de diagnóstico com container query */
+    .diag-panel {
+      display: none;
+      margin-top: 0.65rem;
+      padding: 0.75rem;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      font-size: 0.76rem;
+      color: var(--muted);
+      container-type: inline-size;
+    }
+
+    .diag-panel.open {
+      display: block;
+    }
+
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 0.4rem;
+      margin-bottom: 0.65rem;
+    }
+
+    @container (max-width: 360px) {
+      .diag-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .diag-kv {
+      background-color: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-sm);
+      padding: 0.35rem 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .diag-kv-label {
+      font-size: 0.67rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .diag-kv-val {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .diag-chunks {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .diag-chunk {
+      background-color: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-sm);
+      padding: 0.5rem 0.65rem;
+    }
+
+    .diag-chunk-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .diag-chunk-title {
+      color: var(--accent);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .diag-chunk-scores {
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+
+    .diag-chunk-preview {
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .diag-chunk.expanded .diag-chunk-preview {
+      display: block;
+      -webkit-line-clamp: unset;
+    }
+
+    .diag-chunk-toggle {
+      margin-top: 0.3rem;
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 0.72rem;
+      cursor: pointer;
+      padding: 0.15rem 0;
+    }
+
+    /* Botão flutuante Ir para o final */
+    .scroll-bottom-btn {
+      position: absolute;
+      right: clamp(0.85rem, 3vw, 1.5rem);
+      bottom: calc(88px + env(safe-area-inset-bottom));
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      background-color: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-md);
+      z-index: 10;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition:
+        opacity var(--dur-base) var(--ease-out),
+        transform var(--dur-base) var(--ease-out);
+    }
+
+    .scroll-bottom-btn.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* Compositor (rodapé do chat) */
+    footer.composer-footer {
+      padding: 0.65rem clamp(0.75rem, 3vw, 1.5rem);
+      padding-bottom: max(0.7rem, env(safe-area-inset-bottom));
+      padding-left: max(clamp(0.75rem, 3vw, 1.5rem), env(safe-area-inset-left));
+      padding-right: max(clamp(0.75rem, 3vw, 1.5rem), env(safe-area-inset-right));
+      background-color: var(--bg);
+      border-top: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    form#query-form {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .composer-shell {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.45rem;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      padding: 0.35rem 0.35rem 0.35rem 0.85rem;
+      box-shadow: var(--shadow-sm);
+      transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+    }
+
+    .composer-shell:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    textarea#question-input {
+      flex: 1;
+      background: transparent;
+      color: var(--text);
+      border: none;
+      padding: 0.55rem 0;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      resize: none;
+      min-height: 40px;
+      max-height: 140px;
+      min-width: 0;
+      outline: none;
+    }
+
+    textarea#question-input::placeholder {
+      color: var(--muted);
+    }
+
+    textarea#question-input:disabled {
+      opacity: 0.65;
+    }
+
+    #submit-btn {
+      min-height: 40px;
+      min-width: 40px;
+      padding: 0 0.95rem;
+      border-radius: calc(var(--r-xl) - 4px);
+      flex-shrink: 0;
+    }
+
+    #submit-btn.is-stop {
+      background-color: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .form-hint {
+      max-width: 780px;
+      margin: 0.4rem auto 0;
+      padding: 0 0.25rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .form-hint kbd {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      border: 1px solid var(--border);
+      border-radius: var(--r-xs);
+      padding: 0.05rem 0.32rem;
+      color: var(--text-secondary);
+      background: var(--surface);
+    }
+
+    /* Scrim do painel lateral em telas menores */
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: oklch(0% 0 0 / 0.56);
+      z-index: 35;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-panel-out) var(--ease-out);
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+      transition-duration: var(--dur-panel-in);
+    }
+
+    /* Painel lateral de configurações */
+    aside#settings-drawer {
+      width: 372px;
+      background-color: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      min-height: 0;
+      overscroll-behavior: contain;
+    }
+
+    aside#settings-drawer.closed {
+      display: none;
+    }
+
+    .drawer-header {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .drawer-header h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .drawer-header p {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+      line-height: 1.35;
+    }
+
+    .drawer-content {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      -webkit-overflow-scrolling: touch;
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    /* Seções colapsáveis de configuração */
+    details.cfg-section {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    details.cfg-section summary.cfg-section-head {
+      list-style: none;
+      padding: 0.72rem 0.85rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      user-select: none;
+      min-height: 44px;
+      transition: background-color var(--dur-fast) var(--ease-out);
+    }
+
+    details.cfg-section summary.cfg-section-head::-webkit-details-marker {
+      display: none;
+    }
+
+    .cfg-section-head-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .cfg-section-name {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .cfg-section-mod {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-radius: 999px;
+      padding: 0.08rem 0.42rem;
+    }
+
+    .cfg-section-mod[hidden] {
+      display: none;
+    }
+
+    .cfg-chevron {
+      color: var(--muted);
+      transition: transform var(--dur-base) var(--ease-out);
+    }
+
+    details.cfg-section[open] .cfg-chevron {
+      transform: rotate(180deg);
+    }
+
+    .cfg-section-body {
+      padding: 0.15rem 0.85rem 0.9rem;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      padding-top: 0.8rem;
+    }
+
+    .cfg-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .cfg-label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .cfg-label {
+      font-size: 0.77rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .cfg-field.modified .cfg-label {
+      color: var(--accent);
+    }
+
+    .cfg-default-tag {
+      font-size: 0.69rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    .cfg-help {
+      font-size: 0.73rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .cfg-help code {
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      color: var(--text-secondary);
+    }
+
+    .cfg-control-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    /* Slider acessível e ergonômico para toque */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 36px;
+      background: transparent;
+      cursor: pointer;
+      min-width: 0;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--bg);
+      margin-top: -6.5px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--bg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .cfg-input {
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      min-height: 38px;
+      padding: 0.42rem 0.6rem;
+      font-size: 0.83rem;
+      font-family: var(--font-mono);
+      outline: none;
+      width: 100%;
+      transition: border-color var(--dur-fast) var(--ease-out);
+    }
+
+    .cfg-control-row .cfg-input {
+      width: 84px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .cfg-input:focus {
+      border-color: var(--accent);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      position: absolute;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .switch-track {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      background-color: var(--border);
+      border-radius: 999px;
+      transition: background-color var(--dur-base) var(--ease-out);
+      pointer-events: none;
+    }
+
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      top: 3px;
+      background-color: var(--text);
+      border-radius: 50%;
+      transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out);
+    }
+
+    .switch input:checked + .switch-track {
+      background-color: var(--accent);
+    }
+
+    .switch input:checked + .switch-track::after {
+      transform: translateX(18px);
+      background-color: var(--on-accent);
+    }
+
+    .switch input:focus-visible + .switch-track {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .drawer-actions-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .drawer-footer {
+      padding: 0.75rem 1rem;
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      background-color: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .drawer-footer-row {
+      display: flex;
+      gap: 0.45rem;
+    }
+
+    .drawer-footer-row .btn {
+      flex: 1;
+      min-width: 0;
+      padding-left: 0.55rem;
+      padding-right: 0.55rem;
+    }
+
+    /* Toasts inline */
+    .toast {
+      font-size: 0.77rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: var(--r-sm);
+      display: none;
+      align-items: center;
+      gap: 0.45rem;
+      line-height: 1.35;
+    }
+
+    .toast.show {
+      display: flex;
+    }
+
+    .toast.ok {
+      background-color: var(--success-soft);
+      border: 1px solid color-mix(in oklch, var(--success) 45%, transparent);
+      color: var(--success-text);
+    }
+
+    .toast.err {
+      background-color: var(--error-soft);
+      border: 1px solid color-mix(in oklch, var(--error) 50%, transparent);
+      color: var(--error-text);
+    }
+
+    .toast.info {
+      background-color: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+    }
+
+    /* Modais (Documentos e Autenticação) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: oklch(0% 0 0 / 0.65);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-panel-out) var(--ease-out);
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+      transition-duration: var(--dur-panel-in);
+    }
+
+    .modal-dialog {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      width: min(820px, 100%);
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-pop);
+      overflow: hidden;
+      transform: scale(0.97) translateY(6px);
+      transition: transform var(--dur-panel-out) var(--ease-out);
+    }
+
+    .modal-backdrop.open .modal-dialog {
+      transform: scale(1) translateY(0);
+      transition-duration: var(--dur-panel-in);
+    }
+
+    .modal-dialog.modal-sm {
+      width: min(440px, 100%);
+    }
+
+    .sheet-grabber {
+      display: none;
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background-color: var(--border);
+      margin: 0.55rem auto 0.1rem;
+      flex-shrink: 0;
+    }
+
+    .modal-header {
+      padding: 0.95rem 1.2rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .modal-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .modal-header p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+      line-height: 1.4;
+    }
+
+    .modal-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      -webkit-overflow-scrolling: touch;
+      padding: 1.05rem 1.2rem;
+      padding-bottom: max(1.15rem, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 1.05rem;
+    }
+
+    .modal-footer {
+      padding: 0.85rem 1.2rem;
+      padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+
+    /* Importação de documentos */
+    .import-card {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .section-heading {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .import-options-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 0.75rem;
+    }
+
+    .import-subpath-group {
+      flex: 1;
+      min-width: 210px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .import-subpath-group label {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .import-checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 38px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .import-checkbox-label input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: var(--r-lg);
+      padding: 1.25rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      background-color: color-mix(in oklch, var(--surface) 40%, transparent);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.35rem;
+      transition:
+        border-color var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-out);
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .dropzone-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--r-md);
+      background: var(--surface-elevated);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      margin-bottom: 0.15rem;
+    }
+
+    .dropzone-title {
+      font-size: 0.87rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .dropzone-title span {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .dropzone-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .upload-queue {
+      display: none;
+      flex-direction: column;
+      gap: 0.6rem;
+      border-top: 1px solid var(--border);
+      padding-top: 0.75rem;
+    }
+
+    .upload-queue.has-files {
+      display: flex;
+    }
+
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .queue-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      padding: 0.38rem 0.6rem;
+      font-size: 0.79rem;
+      flex-shrink: 0;
+    }
+
+    .queue-item-left {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .ext-badge {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 0.12rem 0.38rem;
+      border-radius: var(--r-xs);
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+
+    .ext-badge.md {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .ext-badge.zip {
+      background-color: var(--warning-soft);
+      color: var(--warning-text);
+      border: 1px solid color-mix(in oklch, var(--warning) 40%, transparent);
+    }
+
+    .queue-item-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .queue-item-size {
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      flex-shrink: 0;
+    }
+
+    .queue-actions {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    /* Lista de documentos */
+    .docs-list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      flex-shrink: 0;
+    }
+
+    .docs-list-title {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.87rem;
+      font-weight: 600;
+    }
+
+    .docs-summary-text {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .docs-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex: 1;
+      min-width: 220px;
+      max-width: 340px;
+    }
+
+    .search-field {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .search-field .search-icon {
+      position: absolute;
+      left: 0.65rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .search-field .cfg-input {
+      padding-left: 2.1rem;
+      padding-right: 2rem;
+      font-family: var(--font-ui);
+    }
+
+    .search-clear-btn {
+      position: absolute;
+      right: 0.25rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: var(--r-xs);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .search-clear-btn[hidden] {
+      display: none;
+    }
+
+    .docs-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      container-type: inline-size;
+      flex-shrink: 0;
+    }
+
+    .doc-folder-group {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .doc-folder-header {
+      padding: 0.55rem 0.8rem;
+      background-color: color-mix(in oklch, var(--surface) 60%, var(--bg));
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      font-size: 0.77rem;
+    }
+
+    .doc-folder-name {
+      font-family: var(--font-mono);
+      color: var(--accent);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .doc-row {
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.65rem 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .doc-row:last-child {
+      border-bottom: none;
+    }
+
+    .doc-row-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .doc-row-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.22rem;
+      min-width: 0;
+      flex: 1 1 200px;
+    }
+
+    .doc-name-line {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .doc-name {
+      font-size: 0.84rem;
+      color: var(--text);
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+
+    .doc-submeta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .doc-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--text-secondary);
+    }
+
+    .doc-row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    @container (max-width: 440px) {
+      .doc-row-main {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .doc-row-actions {
+        justify-content: space-between;
+        padding-top: 0.2rem;
+      }
+    }
+
+    .doc-preview {
+      display: none;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      padding: 0.7rem 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .doc-preview.open {
+      display: block;
+    }
+
+    .docs-empty {
+      padding: 1.5rem 1rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    /* Skeleton de carregamento */
+    .skeleton-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .skeleton-row {
+      height: 54px;
+      border-radius: var(--r-lg);
+      background: linear-gradient(
+        90deg,
+        var(--bg) 0%,
+        var(--surface-elevated) 50%,
+        var(--bg) 100%
+      );
+      background-size: 200% 100%;
+      border: 1px solid var(--border-subtle);
+      animation: shimmer 1.4s ease-in-out infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* Input de token no modal de autenticação */
+    .password-field {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-field .cfg-input {
+      padding-right: 2.75rem;
+    }
+
+    .password-toggle {
+      position: absolute;
+      right: 0.25rem;
+      width: 36px;
+      height: 36px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: var(--r-sm);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    /* Efeitos de hover restritos a ponteiro fino (evita hover preso em touch) */
+    @media (hover: hover) and (pointer: fine) {
+      button.telemetry-item:hover {
+        color: var(--text);
+        background-color: var(--surface-elevated);
+      }
+
+      .btn-ghost:hover:not(:disabled),
+      .btn-secondary:hover:not(:disabled) {
+        color: var(--text);
+        border-color: var(--muted);
+        background-color: var(--surface-elevated);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background-color: var(--accent-hover);
+      }
+
+      .btn-danger-ghost:hover:not(:disabled) {
+        border-color: var(--error);
+        color: var(--error-text);
+      }
+
+      .menu-item:hover:not(:disabled) {
+        background-color: var(--surface-hover);
+      }
+
+      .source-chip:hover {
+        border-color: var(--accent-border);
+        color: var(--text);
+      }
+
+      .mini-btn:hover:not(:disabled) {
+        color: var(--text);
+        border-color: var(--muted);
+        background-color: var(--surface-elevated);
+      }
+
+      .mini-btn.danger:hover:not(:disabled) {
+        border-color: var(--error);
+        color: var(--error-text);
+      }
+
+      details.cfg-section summary.cfg-section-head:hover {
+        background-color: color-mix(in oklch, var(--surface) 45%, transparent);
+      }
+
+      .dropzone:hover {
+        border-color: var(--accent);
+        background-color: var(--accent-soft);
+      }
+
+      .scroll-bottom-btn:hover {
+        border-color: var(--muted);
+        background-color: var(--surface-hover);
+      }
+
+      .code-copy-btn:hover {
+        color: var(--text);
+        background-color: var(--surface-elevated);
+      }
+    }
+
+    /* Dispositivos touch sem hover: esconde dica de atalhos de teclado */
+    @media (hover: none) and (pointer: coarse) {
+      .form-hint {
+        display: none;
+      }
+    }
+
+    /* Tablet e telas médias: drawer vira overlay com scrim */
+    @media (max-width: 960px) {
+      .telemetry-bar {
+        display: none;
+      }
+
+      .mobile-telemetry {
+        display: flex;
+      }
+
+      .drawer-backdrop {
+        display: block;
+      }
+
+      aside#settings-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: min(100vw, 400px);
+        z-index: 40;
+        box-shadow: var(--shadow-pop);
+        padding-top: env(safe-area-inset-top);
+        display: flex;
+        transform: translateX(0);
+        transition: transform var(--dur-panel-in) var(--ease-out);
+      }
+
+      aside#settings-drawer.closed {
+        display: flex;
+        transform: translateX(105%);
+        pointer-events: none;
+        visibility: hidden;
+        transition:
+          transform var(--dur-panel-out) var(--ease-out),
+          visibility 0s linear var(--dur-panel-out);
+      }
+    }
+
+    /* Telas pequenas (smartphones <= 640px) */
+    @media (max-width: 640px) {
+      .topbar-main {
+        min-height: 52px;
+        gap: 0.45rem;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+
+      /* Na barra superior mobile, Métricas vai para o menu "Mais" para manter 3 alvos limpos */
+      .desktop-only-action {
+        display: none;
+      }
+
+      .menu-mobile-only {
+        display: flex;
+      }
+
+      /* Alvos de toque >= 44px */
+      .btn,
+      .btn-icon,
+      .mini-btn,
+      .menu-item,
+      .cfg-input {
+        min-height: 44px;
+      }
+
+      .btn-icon {
+        width: 44px;
+        min-width: 44px;
+      }
+
+      .header-actions .btn-label-hide-xs {
+        display: none;
+      }
+
+      .header-actions .btn {
+        padding: 0 0.65rem;
+      }
+
+      .message.user {
+        max-width: 92%;
+        padding: 0.7rem 0.9rem;
+      }
+
+      .message.bot {
+        padding: 0.85rem 0.9rem;
+      }
+
+      /* 16px evita zoom automático do iOS ao focar campos */
+      textarea#question-input,
+      .cfg-input {
+        font-size: 16px;
+      }
+
+      #submit-btn {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+      }
+
+      #submit-btn .submit-label {
+        display: none;
+      }
+
+      .composer-shell {
+        padding: 0.3rem 0.3rem 0.3rem 0.8rem;
+      }
+
+      .scroll-bottom-btn {
+        width: 44px;
+        height: 44px;
+        bottom: calc(78px + env(safe-area-inset-bottom));
+      }
+
+      aside#settings-drawer {
+        width: 100vw;
+        border-left: none;
+      }
+
+      input[type="range"] {
+        height: 44px;
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        width: 22px;
+        height: 22px;
+        margin-top: -8.5px;
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+      }
+
+      .cfg-control-row .cfg-input {
+        width: 82px;
+        padding: 0.45rem 0.5rem;
+      }
+
+      /* Modal vira bottom sheet nativo no mobile */
+      .modal-backdrop {
+        padding: 0;
+        align-items: flex-end;
+      }
+
+      .modal-dialog {
+        width: 100%;
+        max-height: 92dvh;
+        border-radius: var(--r-xl) var(--r-xl) 0 0;
+        border-bottom: none;
+        border-left: none;
+        border-right: none;
+        transform: translateY(24px);
+      }
+
+      .modal-backdrop.open .modal-dialog {
+        transform: translateY(0);
+      }
+
+      .sheet-grabber {
+        display: block;
+      }
+
+      .modal-header {
+        padding: 0.65rem 1rem 0.85rem;
+      }
+
+      .modal-body {
+        padding: 0.95rem 1rem;
+        padding-bottom: max(1.1rem, env(safe-area-inset-bottom));
+      }
+
+      .import-subpath-group {
+        min-width: 100%;
+      }
+
+      .docs-toolbar {
+        max-width: none;
+        width: 100%;
+        flex-basis: 100%;
+      }
+
+      .queue-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+      }
+
+      .queue-actions .btn {
+        width: 100%;
+      }
+
+      .empty-actions .btn {
+        flex: 1 1 auto;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .brand-text h1 {
+        font-size: 0.9rem;
+      }
+
+      .mobile-telemetry {
+        font-size: 0.69rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#question-input">Pular para a pergunta</a>
+
+  <header class="topbar">
+    <div class="topbar-main">
+      <div class="brand-group">
+        <a class="brand-link" href="/" aria-label="Pocket RAG — início">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6h10"/>
+              <path d="M4 12h16"/>
+              <path d="M4 18h7"/>
+              <circle cx="18" cy="6" r="2"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <h1>Pocket&nbsp;RAG</h1>
+            <span class="brand-sub">NVIDIA NIM · Workers AI</span>
+          </span>
+        </a>
+
+        <div class="telemetry-bar" aria-label="Resumo do índice">
+          <button type="button" class="telemetry-item" id="stat-docs-trigger" title="Abrir gerenciador de documentos">
+            Docs <strong id="stat-docs">-</strong>
+          </button>
+          <span class="telemetry-sep" aria-hidden="true">·</span>
+          <span class="telemetry-item" title="Chunks indexados no FAISS">
+            Vetores <strong id="stat-vectors">-</strong>
+          </span>
+          <span class="telemetry-sep" aria-hidden="true">·</span>
+          <span class="telemetry-item" title="Respostas salvas no cache semântico">
+            Cache <strong id="stat-cache">-</strong>
+          </span>
+        </div>
+      </div>
+
+      <nav class="header-actions" aria-label="Ações principais">
+        <button id="open-docs-btn" class="btn btn-secondary" type="button" title="Importar e gerenciar documentos Markdown (.md / .zip)" aria-label="Documentos">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
+          <span class="btn-label-hide-xs">Docs</span>
+        </button>
+
+        <a class="btn btn-secondary desktop-only-action" href="/dashboard" title="Métricas de performance">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16V9"/><path d="M12 16V5"/><path d="M17 16v-4"/></svg>
+          <span>Métricas</span>
+        </a>
+
+        <button id="toggle-settings-btn" class="btn btn-secondary active" type="button" aria-controls="settings-drawer" aria-expanded="true" aria-label="Configurações">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+          <span class="btn-label-hide-xs">Parâmetros</span>
+          <span id="modified-badge" class="badge-count" hidden aria-label="parâmetros alterados">0</span>
+        </button>
+
+        <div class="menu-wrap">
+          <button id="more-menu-btn" class="btn btn-secondary btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="more-menu" aria-label="Mais ações" title="Mais ações">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          </button>
+          <div id="more-menu" class="popover-menu" role="menu">
+            <a class="menu-item menu-mobile-only" href="/dashboard" role="menuitem">
+              <span class="menu-item-left">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16V9"/><path d="M12 16V5"/><path d="M17 16v-4"/></svg>
+                Métricas de performance
+              </span>
+            </a>
+            <div class="menu-sep menu-mobile-only" role="separator"></div>
+            <button id="clear-btn" class="menu-item" type="button" role="menuitem">
+              <span class="menu-item-left">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+                Limpar conversa
+              </span>
+            </button>
+            <button id="clear-cache-btn" class="menu-item" type="button" role="menuitem">
+              <span class="menu-item-left">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+                Esvaziar cache
+              </span>
+              <span class="menu-item-meta" id="menu-cache-count">-</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </div>
+
+    <div class="mobile-telemetry" aria-label="Resumo do índice">
+      <div class="mobile-telemetry-group">
+        <span>Docs <strong id="m-stat-docs">-</strong></span>
+        <span aria-hidden="true">·</span>
+        <span>Vetores <strong id="m-stat-vectors">-</strong></span>
+        <span aria-hidden="true">·</span>
+        <span>Cache <strong id="m-stat-cache">-</strong></span>
+      </div>
+      <a class="mobile-telemetry-link" href="/dashboard">Métricas →</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <div class="chat-column">
+      <main id="chat" role="log" aria-live="polite" aria-label="Conversa">
+        <div class="chat-inner" id="chat-inner">
+          <div class="empty-state" id="empty-state">
+            <svg class="empty-motif" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+              <rect x="10" y="14" width="34" height="44" rx="6" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"/>
+              <rect x="20" y="10" width="38" height="48" rx="7" fill="oklch(20% 0.009 250)" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.5"/>
+              <path d="M29 24h20M29 32h15M29 40h18" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.75" stroke-linecap="round"/>
+              <circle cx="54" cy="48" r="10" fill="oklch(16.5% 0.008 250)" stroke="oklch(72% 0.12 235)" stroke-width="1.75"/>
+              <path d="M51.5 48h5M54 45.5v5" stroke="oklch(72% 0.12 235)" stroke-width="1.75" stroke-linecap="round"/>
+            </svg>
+            <h2>Consulte sua base de documentos</h2>
+            <p>Faça perguntas em linguagem natural, inspecione os chunks recuperados e ajuste parâmetros de busca em tempo real.</p>
+            <div class="empty-notice" id="empty-no-docs-notice" hidden>
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+              <span>Nenhum documento indexado ainda. Importe arquivos .md ou .zip para começar.</span>
+            </div>
+            <div class="empty-actions">
+              <button type="button" class="btn btn-secondary" id="empty-import-btn">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Importar documentos
+              </button>
+              <button type="button" class="btn btn-secondary" id="empty-settings-btn">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+                Ajustar parâmetros
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <button id="scroll-bottom-btn" class="scroll-bottom-btn" type="button" aria-label="Ir para o final da conversa" title="Ir para o final">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+      </button>
+
+      <footer class="composer-footer">
+        <form id="query-form">
+          <div class="composer-shell">
+            <textarea
+              id="question-input"
+              placeholder="Pergunte sobre seus documentos…"
+              aria-label="Pergunta"
+              rows="1"
+              required
+            ></textarea>
+            <button type="submit" id="submit-btn" class="btn btn-primary" aria-label="Enviar pergunta">
+              <svg class="icon" id="submit-icon-send" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+              <svg class="icon" id="submit-icon-stop" viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>
+              <span class="submit-label" id="submit-label">Enviar</span>
+            </button>
+          </div>
+        </form>
+        <p class="form-hint">
+          <span><kbd>Enter</kbd> envia · <kbd>Shift</kbd>+<kbd>Enter</kbd> quebra a linha</span>
+        </p>
+      </footer>
+    </div>
+
+    <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+    <aside id="settings-drawer" aria-label="Parâmetros do RAG">
+      <div class="drawer-header">
+        <div>
+          <h2>Parâmetros do RAG</h2>
+          <p>Alterações aplicadas automaticamente nas próximas consultas</p>
+        </div>
+        <button id="close-settings-btn" class="btn btn-ghost btn-icon" type="button" title="Fechar painel" aria-label="Fechar painel">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="drawer-content">
+        <!-- Seção 1: Recuperação & Rerank -->
+        <details class="cfg-section" data-section="retrieval" open>
+          <summary class="cfg-section-head">
+            <span class="cfg-section-head-left">
+              <span class="cfg-section-name">Recuperação &amp; Rerank</span>
+              <span class="cfg-section-mod" data-section-mod="retrieval" hidden>0</span>
+            </span>
+            <svg class="icon cfg-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="cfg-section-body">
+            <div class="cfg-field" data-key="RERANK_TOP_N" data-section="retrieval">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-RERANK_TOP_N">RERANK_TOP_N</label>
+                <span class="cfg-default-tag" id="def-RERANK_TOP_N"></span>
+              </div>
+              <p class="cfg-help">Máximo de chunks enviados ao LLM após o reranking.</p>
+              <div class="cfg-control-row">
+                <input type="range" id="rng-RERANK_TOP_N" min="1" max="30" step="1" aria-label="RERANK_TOP_N" />
+                <input type="number" class="cfg-input" id="cfg-RERANK_TOP_N" min="1" max="100" step="1" inputmode="numeric" />
+              </div>
+            </div>
+
+            <div class="cfg-field" data-key="RERANK_SCORE_THRESHOLD" data-section="retrieval">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-RERANK_SCORE_THRESHOLD">RERANK_SCORE_THRESHOLD</label>
+                <span class="cfg-default-tag" id="def-RERANK_SCORE_THRESHOLD"></span>
+              </div>
+              <p class="cfg-help">Score mínimo de relevância do reranker para manter o chunk.</p>
+              <div class="cfg-control-row">
+                <input type="range" id="rng-RERANK_SCORE_THRESHOLD" min="-10" max="10" step="0.1" aria-label="RERANK_SCORE_THRESHOLD" />
+                <input type="number" class="cfg-input" id="cfg-RERANK_SCORE_THRESHOLD" min="-100" max="100" step="0.1" inputmode="decimal" />
+              </div>
+            </div>
+
+            <div class="cfg-field" data-key="HYBRID_SEARCH_K" data-section="retrieval">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-HYBRID_SEARCH_K">HYBRID_SEARCH_K</label>
+                <span class="cfg-default-tag" id="def-HYBRID_SEARCH_K"></span>
+              </div>
+              <p class="cfg-help">Candidatos recuperados na busca híbrida (FAISS + BM25) antes do rerank.</p>
+              <div class="cfg-control-row">
+                <input type="range" id="rng-HYBRID_SEARCH_K" min="1" max="50" step="1" aria-label="HYBRID_SEARCH_K" />
+                <input type="number" class="cfg-input" id="cfg-HYBRID_SEARCH_K" min="1" max="100" step="1" inputmode="numeric" />
+              </div>
+            </div>
+
+            <div class="cfg-field" data-key="RRF_K" data-section="retrieval">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-RRF_K">RRF_K</label>
+                <span class="cfg-default-tag" id="def-RRF_K"></span>
+              </div>
+              <p class="cfg-help">Constante k da fusão Reciprocal Rank Fusion (FAISS + BM25).</p>
+              <div class="cfg-control-row">
+                <input type="range" id="rng-RRF_K" min="1" max="150" step="1" aria-label="RRF_K" />
+                <input type="number" class="cfg-input" id="cfg-RRF_K" min="1" max="500" step="1" inputmode="numeric" />
+              </div>
+            </div>
+
+            <div class="cfg-field" data-key="RERANK_MODEL" data-section="retrieval">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-RERANK_MODEL">RERANK_MODEL</label>
+                <span class="cfg-default-tag" id="def-RERANK_MODEL"></span>
+              </div>
+              <input type="text" class="cfg-input" id="cfg-RERANK_MODEL" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+        </details>
+
+        <!-- Seção 2: Cache Semântico -->
+        <details class="cfg-section" data-section="cache">
+          <summary class="cfg-section-head">
+            <span class="cfg-section-head-left">
+              <span class="cfg-section-name">Cache semântico</span>
+              <span class="cfg-section-mod" data-section-mod="cache" hidden>0</span>
+            </span>
+            <svg class="icon cfg-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="cfg-section-body">
+            <div class="cfg-field" data-key="CACHE_ENABLED" data-section="cache">
+              <div class="toggle-row">
+                <div>
+                  <label class="cfg-label" for="cfg-CACHE_ENABLED">CACHE_ENABLED</label>
+                  <p class="cfg-help">Desative para testar prompt/rerank sem reutilizar cache.</p>
+                </div>
+                <label class="switch" aria-label="Ativar cache semântico">
+                  <input type="checkbox" id="cfg-CACHE_ENABLED" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="cfg-field" data-key="CACHE_DISTANCE_THRESHOLD" data-section="cache">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CACHE_DISTANCE_THRESHOLD">CACHE_DISTANCE_THRESHOLD</label>
+                <span class="cfg-default-tag" id="def-CACHE_DISTANCE_THRESHOLD"></span>
+              </div>
+              <p class="cfg-help">Distância L2 máxima no FAISS para Cache Hit (menor = mais restrito).</p>
+              <div class="cfg-control-row">
+                <input type="range" id="rng-CACHE_DISTANCE_THRESHOLD" min="0.0" max="2.0" step="0.01" aria-label="CACHE_DISTANCE_THRESHOLD" />
+                <input type="number" class="cfg-input" id="cfg-CACHE_DISTANCE_THRESHOLD" min="0" max="10" step="0.01" inputmode="decimal" />
+              </div>
+            </div>
+
+            <div class="cfg-field" data-key="CACHE_TTL_SECONDS" data-section="cache">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CACHE_TTL_SECONDS">CACHE_TTL_SECONDS</label>
+                <span class="cfg-default-tag" id="def-CACHE_TTL_SECONDS"></span>
+              </div>
+              <p class="cfg-help">Tempo de vida (TTL) das respostas no cache em segundos.</p>
+              <input type="number" class="cfg-input" id="cfg-CACHE_TTL_SECONDS" min="1" max="604800" step="60" inputmode="numeric" />
+            </div>
+
+            <div class="cfg-field" data-key="CACHE_CLEANUP_INTERVAL" data-section="cache">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CACHE_CLEANUP_INTERVAL">CACHE_CLEANUP_INTERVAL</label>
+                <span class="cfg-default-tag" id="def-CACHE_CLEANUP_INTERVAL"></span>
+              </div>
+              <p class="cfg-help">Intervalo entre verificações de expiração em segundos.</p>
+              <input type="number" class="cfg-input" id="cfg-CACHE_CLEANUP_INTERVAL" min="1" max="86400" step="5" inputmode="numeric" />
+            </div>
+
+            <div class="cfg-field" data-key="CACHE_FLUSH_BATCH_SIZE" data-section="cache">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CACHE_FLUSH_BATCH_SIZE">CACHE_FLUSH_BATCH_SIZE</label>
+                <span class="cfg-default-tag" id="def-CACHE_FLUSH_BATCH_SIZE"></span>
+              </div>
+              <p class="cfg-help">Alterações em memória antes de persistir no disco.</p>
+              <input type="number" class="cfg-input" id="cfg-CACHE_FLUSH_BATCH_SIZE" min="1" max="1000" step="1" inputmode="numeric" />
+            </div>
+
+            <div class="cfg-field" data-key="CACHE_FLUSH_INTERVAL" data-section="cache">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CACHE_FLUSH_INTERVAL">CACHE_FLUSH_INTERVAL</label>
+                <span class="cfg-default-tag" id="def-CACHE_FLUSH_INTERVAL"></span>
+              </div>
+              <p class="cfg-help">Intervalo máximo em segundos para flush do cache em disco.</p>
+              <input type="number" class="cfg-input" id="cfg-CACHE_FLUSH_INTERVAL" min="0" max="86400" step="5" inputmode="numeric" />
+            </div>
+          </div>
+        </details>
+
+        <!-- Seção 3: Modelo de Chat (LLM) -->
+        <details class="cfg-section" data-section="llm">
+          <summary class="cfg-section-head">
+            <span class="cfg-section-head-left">
+              <span class="cfg-section-name">Modelo de chat (LLM)</span>
+              <span class="cfg-section-mod" data-section-mod="llm" hidden>0</span>
+            </span>
+            <svg class="icon cfg-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="cfg-section-body">
+            <div class="cfg-field" data-key="CHAT_TEMPERATURE" data-section="llm">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CHAT_TEMPERATURE">CHAT_TEMPERATURE</label>
+                <span class="cfg-default-tag" id="def-CHAT_TEMPERATURE"></span>
+              </div>
+              <p class="cfg-help">Temperatura de geração (menor = mais determinística e fiel).</p>
+              <div class="cfg-control-row">
+                <input type="range" id="rng-CHAT_TEMPERATURE" min="0.0" max="1.5" step="0.05" aria-label="CHAT_TEMPERATURE" />
+                <input type="number" class="cfg-input" id="cfg-CHAT_TEMPERATURE" min="0" max="2" step="0.05" inputmode="decimal" />
+              </div>
+            </div>
+
+            <div class="cfg-field" data-key="CHAT_MODEL" data-section="llm">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CHAT_MODEL">CHAT_MODEL</label>
+                <span class="cfg-default-tag" id="def-CHAT_MODEL"></span>
+              </div>
+              <input type="text" class="cfg-input" id="cfg-CHAT_MODEL" autocomplete="off" spellcheck="false" />
+            </div>
+
+            <div class="cfg-field" data-key="RAG_LANGUAGE" data-section="llm">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-RAG_LANGUAGE">RAG_LANGUAGE</label>
+                <span class="cfg-default-tag" id="def-RAG_LANGUAGE"></span>
+              </div>
+              <p class="cfg-help">Idioma do prompt (<code>auto</code> responde no idioma da pergunta).</p>
+              <select class="cfg-input" id="cfg-RAG_LANGUAGE">
+                <option value="pt">pt (Português)</option>
+                <option value="en">en (English)</option>
+                <option value="auto">auto (Idioma da pergunta)</option>
+              </select>
+            </div>
+
+            <div class="cfg-field" data-key="BM25_STOPWORDS" data-section="llm">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-BM25_STOPWORDS">BM25_STOPWORDS</label>
+                <span class="cfg-default-tag" id="def-BM25_STOPWORDS"></span>
+              </div>
+              <p class="cfg-help">Stopwords usadas na busca lexical BM25 (<code>auto</code> segue <code>RAG_LANGUAGE</code>).</p>
+              <select class="cfg-input" id="cfg-BM25_STOPWORDS">
+                <option value="auto">auto (acompanha RAG_LANGUAGE)</option>
+                <option value="pt">pt (Português)</option>
+                <option value="en">en (English)</option>
+                <option value="pt,en">pt,en (Bilíngue PT + EN)</option>
+                <option value="none">none (Desativado)</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <!-- Seção 4: Chunking & Indexação -->
+        <details class="cfg-section" data-section="indexing">
+          <summary class="cfg-section-head">
+            <span class="cfg-section-head-left">
+              <span class="cfg-section-name">Chunking &amp; Indexação</span>
+              <span class="cfg-section-mod" data-section-mod="indexing" hidden>0</span>
+            </span>
+            <svg class="icon cfg-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="cfg-section-body">
+            <div class="cfg-field" data-key="CHUNK_SIZE" data-section="indexing">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CHUNK_SIZE">CHUNK_SIZE</label>
+                <span class="cfg-default-tag" id="def-CHUNK_SIZE"></span>
+              </div>
+              <p class="cfg-help">Tamanho máximo de cada chunk em caracteres (requer reindexar).</p>
+              <div class="cfg-control-row">
+                <input type="range" id="rng-CHUNK_SIZE" min="150" max="3000" step="50" aria-label="CHUNK_SIZE" />
+                <input type="number" class="cfg-input" id="cfg-CHUNK_SIZE" min="50" max="10000" step="50" inputmode="numeric" />
+              </div>
+            </div>
+
+            <div class="cfg-field" data-key="CHUNK_OVERLAP" data-section="indexing">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CHUNK_OVERLAP">CHUNK_OVERLAP</label>
+                <span class="cfg-default-tag" id="def-CHUNK_OVERLAP"></span>
+              </div>
+              <p class="cfg-help">Sobreposição de caracteres entre chunks (requer reindexar).</p>
+              <div class="cfg-control-row">
+                <input type="range" id="rng-CHUNK_OVERLAP" min="0" max="600" step="10" aria-label="CHUNK_OVERLAP" />
+                <input type="number" class="cfg-input" id="cfg-CHUNK_OVERLAP" min="0" max="5000" step="10" inputmode="numeric" />
+              </div>
+            </div>
+
+            <div class="cfg-field" data-key="EMBEDDING_MODEL" data-section="indexing">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-EMBEDDING_MODEL">EMBEDDING_MODEL</label>
+                <span class="cfg-default-tag" id="def-EMBEDDING_MODEL"></span>
+              </div>
+              <input type="text" class="cfg-input" id="cfg-EMBEDDING_MODEL" autocomplete="off" spellcheck="false" />
+            </div>
+
+            <div class="drawer-actions-stack">
+              <button id="drawer-open-docs-btn" class="btn btn-secondary btn-block" type="button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
+                Gerenciar documentos
+              </button>
+              <button id="reingest-btn" class="btn btn-secondary btn-block" type="button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+                <span>Reindexar documentos</span>
+              </button>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="drawer-footer">
+        <div id="cfg-toast" class="toast" role="status" aria-live="polite"></div>
+        <div class="drawer-footer-row">
+          <button id="apply-cfg-btn" class="btn btn-primary" type="button">Aplicar agora</button>
+          <button id="save-env-btn" class="btn btn-secondary" type="button" title="Persistir overrides em rag_runtime/runtime_config.json">Salvar config</button>
+        </div>
+        <div class="drawer-footer-row">
+          <button id="copy-env-btn" class="btn btn-secondary" type="button" title="Copiar variáveis no formato .env">Copiar .env</button>
+          <button id="reset-cfg-btn" class="btn btn-secondary" type="button" title="Voltar para os valores iniciais">Restaurar padrões</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Modal de Documentos -->
+  <div id="docs-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="docs-modal-title" hidden>
+    <div class="modal-dialog">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h2 id="docs-modal-title">Documentos da base de conhecimento</h2>
+          <p>Importe arquivos Markdown (.md) ou pacotes .zip para <code>docs/</code> com indexação automática.</p>
+        </div>
+        <button id="close-docs-modal-btn" class="btn btn-ghost btn-icon" type="button" title="Fechar" aria-label="Fechar janela de documentos">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="import-card">
+          <div class="section-heading">Importar novos documentos</div>
+
+          <div class="import-options-row">
+            <div class="import-subpath-group">
+              <label for="import-subpath-input">Subpasta de destino em docs/ (opcional)</label>
+              <input
+                type="text"
+                id="import-subpath-input"
+                class="cfg-input"
+                placeholder="Ex.: manuais/onboarding"
+                autocomplete="off"
+              />
+            </div>
+            <label class="import-checkbox-label">
+              <input type="checkbox" id="import-overwrite-checkbox" checked />
+              <span>Sobrescrever existentes</span>
+            </label>
+          </div>
+
+          <input
+            type="file"
+            id="docs-file-input"
+            accept=".md,.markdown,.zip,application/zip,text/markdown"
+            multiple
+            hidden
+          />
+
+          <div id="docs-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Selecionar ou arrastar arquivos .md ou .zip">
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <div class="dropzone-title">
+              Arraste <strong>.md</strong> ou <strong>.zip</strong> aqui, ou <span>selecione arquivos</span>
+            </div>
+            <div class="dropzone-sub">
+              Salvo em <code>docs/</code> e indexado automaticamente no FAISS
+            </div>
+          </div>
+
+          <div id="upload-queue" class="upload-queue">
+            <div id="queue-list" class="queue-list"></div>
+            <div class="queue-actions">
+              <button id="clear-queue-btn" class="btn btn-secondary" type="button">Limpar seleção</button>
+              <button id="upload-submit-btn" class="btn btn-primary" type="button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span id="upload-submit-label">Importar e indexar</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="docs-toast" class="toast" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="docs-list-header">
+          <div class="docs-list-title">
+            <span>Arquivos em <code>docs/</code></span>
+            <span id="docs-summary-pill" class="docs-summary-text">0 arquivos</span>
+          </div>
+          <div class="docs-toolbar">
+            <div class="search-field">
+              <svg class="icon icon-sm search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input
+                type="search"
+                id="docs-search-input"
+                class="cfg-input"
+                placeholder="Filtrar por nome ou pasta…"
+                aria-label="Filtrar documentos"
+              />
+              <button type="button" id="docs-search-clear" class="search-clear-btn" aria-label="Limpar filtro" hidden>
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+            <button id="refresh-docs-btn" class="btn btn-secondary btn-icon" type="button" title="Atualizar lista" aria-label="Atualizar lista de documentos">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="docs-list-container" class="docs-groups"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Autenticação (substitui window.prompt) -->
+  <div id="auth-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+    <div class="modal-dialog modal-sm">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h2 id="auth-modal-title">Autenticação da API</h2>
+          <p>Informe o Bearer token configurado em <code>API_TOKEN</code> ou <code>API_READONLY_TOKEN</code>.</p>
+        </div>
+        <button id="auth-close-btn" class="btn btn-ghost btn-icon" type="button" aria-label="Cancelar autenticação">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="auth-form">
+        <div class="modal-body">
+          <div class="cfg-field">
+            <label class="cfg-label" for="auth-token-input">Bearer token</label>
+            <div class="password-field">
+              <input
+                type="password"
+                id="auth-token-input"
+                class="cfg-input"
+                placeholder="Cole seu token de acesso"
+                autocomplete="current-password"
+                required
+              />
+              <button type="button" id="auth-toggle-vis" class="password-toggle" aria-label="Mostrar token">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <p class="cfg-help">Armazenado apenas na sessão atual (<code>sessionStorage</code>).</p>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="auth-cancel-btn" class="btn btn-secondary">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Autenticar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const chat = document.getElementById("chat");
+    const chatInner = document.getElementById("chat-inner");
+    const emptyState = document.getElementById("empty-state");
+    const emptyNoDocsNotice = document.getElementById("empty-no-docs-notice");
+    const emptyImportBtn = document.getElementById("empty-import-btn");
+    const emptySettingsBtn = document.getElementById("empty-settings-btn");
+    const scrollBottomBtn = document.getElementById("scroll-bottom-btn");
+
+    const form = document.getElementById("query-form");
+    const input = document.getElementById("question-input");
+    const submitBtn = document.getElementById("submit-btn");
+    const submitIconSend = document.getElementById("submit-icon-send");
+    const submitIconStop = document.getElementById("submit-icon-stop");
+    const submitLabel = document.getElementById("submit-label");
+
+    const moreMenuBtn = document.getElementById("more-menu-btn");
+    const moreMenu = document.getElementById("more-menu");
+    const clearBtn = document.getElementById("clear-btn");
+    const clearCacheBtn = document.getElementById("clear-cache-btn");
+    const menuCacheCount = document.getElementById("menu-cache-count");
+
+    const toggleSettingsBtn = document.getElementById("toggle-settings-btn");
+    const closeSettingsBtn = document.getElementById("close-settings-btn");
+    const settingsDrawer = document.getElementById("settings-drawer");
+    const drawerBackdrop = document.getElementById("drawer-backdrop");
+    const modifiedBadge = document.getElementById("modified-badge");
+
+    const statDocs = document.getElementById("stat-docs");
+    const statVectors = document.getElementById("stat-vectors");
+    const statCache = document.getElementById("stat-cache");
+    const mStatDocs = document.getElementById("m-stat-docs");
+    const mStatVectors = document.getElementById("m-stat-vectors");
+    const mStatCache = document.getElementById("m-stat-cache");
+    const statDocsTrigger = document.getElementById("stat-docs-trigger");
+
+    const cfgToast = document.getElementById("cfg-toast");
+    const applyCfgBtn = document.getElementById("apply-cfg-btn");
+    const saveEnvBtn = document.getElementById("save-env-btn");
+    const copyEnvBtn = document.getElementById("copy-env-btn");
+    const resetCfgBtn = document.getElementById("reset-cfg-btn");
+    const reingestBtn = document.getElementById("reingest-btn");
+
+    const openDocsBtn = document.getElementById("open-docs-btn");
+    const drawerOpenDocsBtn = document.getElementById("drawer-open-docs-btn");
+    const closeDocsModalBtn = document.getElementById("close-docs-modal-btn");
+    const docsModalBackdrop = document.getElementById("docs-modal-backdrop");
+    const docsDropzone = document.getElementById("docs-dropzone");
+    const docsFileInput = document.getElementById("docs-file-input");
+    const importSubpathInput = document.getElementById("import-subpath-input");
+    const importOverwriteCheckbox = document.getElementById("import-overwrite-checkbox");
+    const uploadQueue = document.getElementById("upload-queue");
+    const queueList = document.getElementById("queue-list");
+    const clearQueueBtn = document.getElementById("clear-queue-btn");
+    const uploadSubmitBtn = document.getElementById("upload-submit-btn");
+    const uploadSubmitLabel = document.getElementById("upload-submit-label");
+    const docsToast = document.getElementById("docs-toast");
+    const docsSummaryPill = document.getElementById("docs-summary-pill");
+    const docsSearchInput = document.getElementById("docs-search-input");
+    const docsSearchClear = document.getElementById("docs-search-clear");
+    const refreshDocsBtn = document.getElementById("refresh-docs-btn");
+    const docsListContainer = document.getElementById("docs-list-container");
+
+    const authModalBackdrop = document.getElementById("auth-modal-backdrop");
+    const authForm = document.getElementById("auth-form");
+    const authTokenInput = document.getElementById("auth-token-input");
+    const authToggleVis = document.getElementById("auth-toggle-vis");
+    const authCloseBtn = document.getElementById("auth-close-btn");
+    const authCancelBtn = document.getElementById("auth-cancel-btn");
+
+    const ICON_COPY = '<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+    const ICON_CHECK = '<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    const ICON_SLIDERS = '<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-6"/><path d="M12 10V4"/><path d="M4 20v-2"/><path d="M4 14V4"/><path d="M20 20v-8"/><path d="M20 8V4"/><path d="M2 14h4"/><path d="M10 10h4"/><path d="M18 12h4"/></svg>';
+    const ICON_REFRESH = '<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>';
+    const ICON_FILE = '<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6"/></svg>';
+
+    const CONFIG_KEYS = [
+      "CACHE_ENABLED",
+      "CACHE_DISTANCE_THRESHOLD",
+      "CACHE_TTL_SECONDS",
+      "CACHE_CLEANUP_INTERVAL",
+      "CACHE_FLUSH_BATCH_SIZE",
+      "CACHE_FLUSH_INTERVAL",
+      "RERANK_TOP_N",
+      "RERANK_SCORE_THRESHOLD",
+      "RERANK_MODEL",
+      "HYBRID_SEARCH_K",
+      "RRF_K",
+      "CHAT_TEMPERATURE",
+      "CHAT_MODEL",
+      "RAG_LANGUAGE",
+      "BM25_STOPWORDS",
+      "CHUNK_SIZE",
+      "CHUNK_OVERLAP",
+      "EMBEDDING_MODEL",
+    ];
+
+    const INT_KEYS = new Set([
+      "CACHE_TTL_SECONDS",
+      "CACHE_CLEANUP_INTERVAL",
+      "CACHE_FLUSH_BATCH_SIZE",
+      "RERANK_TOP_N",
+      "HYBRID_SEARCH_K",
+      "RRF_K",
+      "CHUNK_SIZE",
+      "CHUNK_OVERLAP",
+    ]);
+
+    const FLOAT_KEYS = new Set([
+      "CACHE_DISTANCE_THRESHOLD",
+      "CACHE_FLUSH_INTERVAL",
+      "RERANK_SCORE_THRESHOLD",
+      "CHAT_TEMPERATURE",
+    ]);
+
+    let defaultConfig = {};
+    let toastTimer = null;
+    let autoApplyTimer = null;
+    let activeAbortController = null;
+    let userScrolledUp = false;
+
+    /* --- Helpers de UI, Foco e Estatísticas --- */
+    function setStats({ docs_count, vectors, cache_entries }) {
+      if (docs_count !== undefined) {
+        statDocs.textContent = docs_count ?? "-";
+        mStatDocs.textContent = docs_count ?? "-";
+        const numericDocs = Number(docs_count);
+        emptyNoDocsNotice.hidden = !(Number.isFinite(numericDocs) && numericDocs === 0);
+      }
+      if (vectors !== undefined) {
+        statVectors.textContent = vectors ?? "-";
+        mStatVectors.textContent = vectors ?? "-";
+      }
+      if (cache_entries !== undefined) {
+        statCache.textContent = cache_entries ?? "-";
+        mStatCache.textContent = cache_entries ?? "-";
+        menuCacheCount.textContent = cache_entries ?? "-";
+      }
+    }
+
+    function isOverlayDrawerMode() {
+      return window.matchMedia("(max-width: 960px)").matches;
+    }
+
+    function setDrawerOpen(open, restoreFocus = false) {
+      settingsDrawer.classList.toggle("closed", !open);
+      toggleSettingsBtn.classList.toggle("active", open);
+      toggleSettingsBtn.setAttribute("aria-expanded", String(open));
+      drawerBackdrop.classList.toggle("open", open && isOverlayDrawerMode());
+      if (open && isOverlayDrawerMode()) {
+        closeSettingsBtn.focus({ preventScroll: true });
+      } else if (!open && restoreFocus) {
+        toggleSettingsBtn.focus({ preventScroll: true });
+      }
+    }
+
+    // Em telas menores o drawer começa fechado para priorizar a conversa.
+    if (isOverlayDrawerMode()) {
+      setDrawerOpen(false);
+    }
+
+    window.matchMedia("(max-width: 960px)").addEventListener("change", (e) => {
+      const isOpen = !settingsDrawer.classList.contains("closed");
+      drawerBackdrop.classList.toggle("open", isOpen && e.matches);
+    });
+
+    toggleSettingsBtn.addEventListener("click", () => {
+      closeMoreMenu();
+      const willOpen = settingsDrawer.classList.contains("closed");
+      setDrawerOpen(willOpen);
+    });
+
+    closeSettingsBtn.addEventListener("click", () => setDrawerOpen(false, true));
+    drawerBackdrop.addEventListener("click", () => setDrawerOpen(false, true));
+
+    /* --- Menu Popover ("Mais ações") --- */
+    function closeMoreMenu(returnFocus = false) {
+      if (!moreMenu.classList.contains("open")) return;
+      moreMenu.classList.remove("open");
+      moreMenuBtn.setAttribute("aria-expanded", "false");
+      if (returnFocus) moreMenuBtn.focus();
+    }
+
+    moreMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const opening = !moreMenu.classList.contains("open");
+      moreMenu.classList.toggle("open", opening);
+      moreMenuBtn.setAttribute("aria-expanded", String(opening));
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!moreMenu.contains(e.target) && e.target !== moreMenuBtn) {
+        closeMoreMenu();
+      }
+    });
+
+    /* --- Focus Trap para Modais --- */
+    function getFocusable(container) {
+      return Array.from(
+        container.querySelectorAll(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => !el.hidden && el.offsetParent !== null);
+    }
+
+    function trapFocus(e, container) {
+      if (e.key !== "Tab") return;
+      const items = getFocusable(container);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    /* --- Toast do painel de configurações --- */
+    function showToast(message, type = "ok") {
+      cfgToast.textContent = message;
+      cfgToast.className = `toast show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        cfgToast.className = "toast";
+      }, 3400);
+    }
+
+    /* --- Configurações --- */
+    function readConfigFromForm() {
+      const cfg = {};
+      for (const key of CONFIG_KEYS) {
+        const el = document.getElementById(`cfg-${key}`);
+        if (!el) continue;
+        if (key === "CACHE_ENABLED") {
+          cfg[key] = el.checked;
+        } else if (INT_KEYS.has(key)) {
+          cfg[key] = parseInt(el.value, 10);
+        } else if (FLOAT_KEYS.has(key)) {
+          cfg[key] = parseFloat(el.value);
+        } else {
+          cfg[key] = el.value.trim();
+        }
+      }
+      return cfg;
+    }
+
+    function populateForm(current, defaults) {
+      if (defaults) {
+        defaultConfig = { ...defaults };
+      }
+      for (const key of CONFIG_KEYS) {
+        const el = document.getElementById(`cfg-${key}`);
+        const rng = document.getElementById(`rng-${key}`);
+        const defEl = document.getElementById(`def-${key}`);
+        if (defEl && defaultConfig[key] !== undefined) {
+          const defVal = defaultConfig[key];
+          if (defVal === "") {
+            defEl.textContent = "padrão: (vazio)";
+            defEl.title = "Valor padrão: (vazio)";
+          } else {
+            defEl.textContent = typeof defVal === "string" && defVal.length > 22
+              ? `padrão: ${defVal.split("/").pop()}`
+              : `padrão: ${defVal}`;
+            defEl.title = `Valor padrão: ${defVal}`;
+          }
+        }
+        if (!el || current[key] === undefined) continue;
+        if (key === "CACHE_ENABLED") {
+          el.checked = Boolean(current[key]);
+        } else {
+          el.value = current[key];
+          if (rng) rng.value = current[key];
+        }
+      }
+      updateModifiedIndicators();
+    }
+
+    function updateModifiedIndicators() {
+      const current = readConfigFromForm();
+      let modifiedCount = 0;
+      const sectionCounts = { retrieval: 0, cache: 0, llm: 0, indexing: 0 };
+
+      for (const key of CONFIG_KEYS) {
+        const field = document.querySelector(`.cfg-field[data-key="${key}"]`);
+        if (!field || defaultConfig[key] === undefined) continue;
+        const isDiff = String(current[key]) !== String(defaultConfig[key]);
+        field.classList.toggle("modified", isDiff);
+        if (isDiff) {
+          modifiedCount++;
+          const sec = field.dataset.section;
+          if (sec && sec in sectionCounts) sectionCounts[sec]++;
+        }
+      }
+
+      modifiedBadge.hidden = modifiedCount === 0;
+      modifiedBadge.textContent = String(modifiedCount);
+
+      for (const [sec, count] of Object.entries(sectionCounts)) {
+        const badge = document.querySelector(`[data-section-mod="${sec}"]`);
+        if (!badge) continue;
+        badge.hidden = count === 0;
+        badge.textContent = count === 1 ? "1 alterado" : `${count} alterados`;
+      }
+    }
+
+    for (const key of CONFIG_KEYS) {
+      const el = document.getElementById(`cfg-${key}`);
+      const rng = document.getElementById(`rng-${key}`);
+      if (rng && el) {
+        rng.addEventListener("input", () => {
+          el.value = rng.value;
+          updateModifiedIndicators();
+          scheduleAutoApply();
+        });
+        el.addEventListener("input", () => {
+          rng.value = el.value;
+          updateModifiedIndicators();
+          scheduleAutoApply();
+        });
+      } else if (el) {
+        el.addEventListener("change", () => {
+          updateModifiedIndicators();
+          scheduleAutoApply();
+        });
+        el.addEventListener("input", updateModifiedIndicators);
+      }
+    }
+
+    function scheduleAutoApply() {
+      clearTimeout(autoApplyTimer);
+      autoApplyTimer = setTimeout(() => {
+        applyConfigOnServer(true);
+      }, 450);
+    }
+
+    /* --- Autenticação Bearer via Modal Acessível --- */
+    const API_TOKEN_STORAGE_KEY = "rag_api_token";
+    let pendingTokenPromise = null;
+    let resolveTokenModal = null;
+    let authTriggerEl = null;
+
+    function getStoredApiToken() {
+      try { return sessionStorage.getItem(API_TOKEN_STORAGE_KEY) || ""; } catch (_) { return ""; }
+    }
+
+    function setStoredApiToken(token) {
+      try {
+        if (token) sessionStorage.setItem(API_TOKEN_STORAGE_KEY, token);
+        else sessionStorage.removeItem(API_TOKEN_STORAGE_KEY);
+      } catch (_) {}
+    }
+
+    function closeAuthModal(tokenValue = "") {
+      authModalBackdrop.classList.remove("open");
+      setTimeout(() => { authModalBackdrop.hidden = true; }, 180);
+      if (authTriggerEl && typeof authTriggerEl.focus === "function") {
+        authTriggerEl.focus();
+      }
+      if (resolveTokenModal) {
+        const cb = resolveTokenModal;
+        resolveTokenModal = null;
+        cb(tokenValue);
+      }
+    }
+
+    function requestApiToken() {
+      if (!pendingTokenPromise) {
+        pendingTokenPromise = new Promise((resolve) => {
+          authTriggerEl = document.activeElement;
+          resolveTokenModal = resolve;
+          authTokenInput.value = "";
+          authTokenInput.type = "password";
+          authModalBackdrop.hidden = false;
+          requestAnimationFrame(() => {
+            authModalBackdrop.classList.add("open");
+            authTokenInput.focus();
+          });
+        }).finally(() => {
+          pendingTokenPromise = null;
+        });
+      }
+      return pendingTokenPromise;
+    }
+
+    authForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const token = authTokenInput.value.trim();
+      setStoredApiToken(token);
+      closeAuthModal(token);
+    });
+
+    authCloseBtn.addEventListener("click", () => closeAuthModal(""));
+    authCancelBtn.addEventListener("click", () => closeAuthModal(""));
+    authModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === authModalBackdrop) closeAuthModal("");
+    });
+    authModalBackdrop.addEventListener("keydown", (e) => trapFocus(e, authModalBackdrop));
+
+    authToggleVis.addEventListener("click", () => {
+      const show = authTokenInput.type === "password";
+      authTokenInput.type = show ? "text" : "password";
+      authToggleVis.setAttribute("aria-label", show ? "Ocultar token" : "Mostrar token");
+    });
+
+    async function apiFetch(url, options = {}) {
+      const send = (token) => {
+        const headers = new Headers(options.headers || {});
+        if (token && !headers.has("Authorization")) {
+          headers.set("Authorization", `Bearer ${token}`);
+        }
+        return fetch(url, { ...options, headers });
+      };
+
+      let res = await send(getStoredApiToken());
+      if (res.status === 401) {
+        const token = await requestApiToken();
+        if (token) {
+          res = await send(token);
+          if (res.status === 401) setStoredApiToken("");
+        }
+      }
+      return res;
+    }
+
+    async function loadServerConfig() {
+      try {
+        const res = await apiFetch("/config");
+        if (!res.ok) return;
+        const data = await res.json();
+        populateForm(data.current || {}, data.defaults || {});
+        if (data.status) setStats(data.status);
+      } catch (err) {
+        console.error("Falha ao carregar configurações:", err);
+      }
+    }
+
+    async function refreshStats() {
+      try {
+        const res = await apiFetch("/health");
+        if (!res.ok) return;
+        const data = await res.json();
+        setStats(data);
+      } catch (_) {}
+    }
+
+    async function applyConfigOnServer(silent = false) {
+      const payload = readConfigFromForm();
+      try {
+        const res = await apiFetch("/config", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+        populateForm(data.current, data.defaults);
+        if (!silent) showToast("Configurações aplicadas em tempo real.");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    applyCfgBtn.addEventListener("click", () => applyConfigOnServer(false));
+
+    resetCfgBtn.addEventListener("click", async () => {
+      try {
+        const res = await apiFetch("/config/reset", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Falha ao restaurar padrões");
+        populateForm(data.current, data.defaults);
+        showToast("Configurações restauradas para os padrões.");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    });
+
+    saveEnvBtn.addEventListener("click", async () => {
+      const payload = readConfigFromForm();
+      try {
+        const res = await apiFetch("/config/save-env", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Falha ao salvar configuração");
+        populateForm(data.current, defaultConfig);
+        showToast("Salvo em runtime_config.json.");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    });
+
+    copyEnvBtn.addEventListener("click", async () => {
+      const cfg = readConfigFromForm();
+      const lines = CONFIG_KEYS.map((k) => `${k}=${cfg[k]}`);
+      const prev = copyEnvBtn.textContent;
+      try {
+        await navigator.clipboard.writeText(lines.join("\n"));
+        copyEnvBtn.innerHTML = `${ICON_CHECK} Copiado`;
+        showToast("Variáveis .env copiadas.");
+        setTimeout(() => { copyEnvBtn.textContent = prev; }, 1800);
+      } catch (_) {
+        showToast("Não foi possível copiar automaticamente.", "err");
+      }
+    });
+
+    async function clearSemanticCache() {
+      closeMoreMenu();
+      clearCacheBtn.disabled = true;
+      try {
+        const res = await apiFetch("/cache/clear", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+        setStats({ cache_entries: data.cache_entries ?? 0 });
+        showToast("Cache semântico esvaziado.");
+      } catch (err) {
+        showToast(`Erro ao limpar cache: ${err.message}`, "err");
+      } finally {
+        clearCacheBtn.disabled = false;
+      }
+    }
+
+    clearCacheBtn.addEventListener("click", clearSemanticCache);
+
+    reingestBtn.addEventListener("click", async () => {
+      reingestBtn.disabled = true;
+      const span = reingestBtn.querySelector("span");
+      const originalText = span.textContent;
+      span.textContent = "Indexando documentos…";
+      try {
+        const payload = readConfigFromForm();
+        const res = await apiFetch("/ingest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+        setStats(data);
+        showToast(`Reindexação concluída (${data.vectors} vetores).`);
+      } catch (err) {
+        showToast(`Erro na ingestão: ${err.message}`, "err");
+      } finally {
+        reingestBtn.disabled = false;
+        span.textContent = originalText;
+      }
+    });
+
+    /* --- Modal de Documentos --- */
+    let queuedFiles = [];
+    let cachedDocuments = [];
+    let docsToastTimer = null;
+    let docsModalTriggerEl = null;
+
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes < 0) return "-";
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function showDocsToast(message, type = "ok", persistent = false) {
+      docsToast.textContent = message;
+      docsToast.className = `toast show ${type}`;
+      clearTimeout(docsToastTimer);
+      if (!persistent) {
+        docsToastTimer = setTimeout(() => {
+          docsToast.className = "toast";
+        }, 4500);
+      }
+    }
+
+    function openDocsModal(initialFilter = "") {
+      closeMoreMenu();
+      docsModalTriggerEl = document.activeElement;
+      if (typeof initialFilter === "string") {
+        docsSearchInput.value = initialFilter;
+        docsSearchClear.hidden = !initialFilter;
+      }
+      docsModalBackdrop.hidden = false;
+      requestAnimationFrame(() => {
+        docsModalBackdrop.classList.add("open");
+        closeDocsModalBtn.focus({ preventScroll: true });
+      });
+      loadDocumentsList();
+    }
+
+    function closeDocsModal() {
+      docsModalBackdrop.classList.remove("open");
+      setTimeout(() => { docsModalBackdrop.hidden = true; }, 180);
+      if (docsModalTriggerEl && typeof docsModalTriggerEl.focus === "function") {
+        docsModalTriggerEl.focus({ preventScroll: true });
+      }
+    }
+
+    openDocsBtn.addEventListener("click", () => openDocsModal(""));
+    statDocsTrigger.addEventListener("click", () => openDocsModal(""));
+    drawerOpenDocsBtn.addEventListener("click", () => openDocsModal(""));
+    emptyImportBtn.addEventListener("click", () => openDocsModal(""));
+    emptySettingsBtn.addEventListener("click", () => setDrawerOpen(true));
+    closeDocsModalBtn.addEventListener("click", closeDocsModal);
+
+    docsModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === docsModalBackdrop) closeDocsModal();
+    });
+    docsModalBackdrop.addEventListener("keydown", (e) => trapFocus(e, docsModalBackdrop));
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (!authModalBackdrop.hidden) {
+        closeAuthModal("");
+      } else if (!docsModalBackdrop.hidden) {
+        closeDocsModal();
+      } else if (moreMenu.classList.contains("open")) {
+        closeMoreMenu(true);
+      } else if (isOverlayDrawerMode() && !settingsDrawer.classList.contains("closed")) {
+        setDrawerOpen(false, true);
+      }
+    });
+
+    function addFilesToQueue(fileList) {
+      let rejected = 0;
+      for (const file of fileList) {
+        const name = (file.name || "").toLowerCase();
+        if (!name.endsWith(".md") && !name.endsWith(".markdown") && !name.endsWith(".zip")) {
+          rejected++;
+          continue;
+        }
+        const exists = queuedFiles.some(
+          (f) => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified
+        );
+        if (!exists) queuedFiles.push(file);
+      }
+      renderUploadQueue();
+      if (rejected > 0) {
+        showDocsToast(`${rejected} arquivo(s) ignorado(s). Use apenas .md ou .zip.`, "err");
+      }
+    }
+
+    function renderUploadQueue() {
+      queueList.innerHTML = "";
+      if (queuedFiles.length === 0) {
+        uploadQueue.classList.remove("has-files");
+        docsFileInput.value = "";
+        return;
+      }
+      uploadQueue.classList.add("has-files");
+      uploadSubmitLabel.textContent = `Importar e indexar (${queuedFiles.length})`;
+
+      queuedFiles.forEach((file, idx) => {
+        const row = document.createElement("div");
+        row.className = "queue-item";
+
+        const left = document.createElement("div");
+        left.className = "queue-item-left";
+
+        const isZip = file.name.toLowerCase().endsWith(".zip");
+        const badge = document.createElement("span");
+        badge.className = `ext-badge ${isZip ? "zip" : "md"}`;
+        badge.textContent = isZip ? "ZIP" : "MD";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "queue-item-name";
+        nameSpan.title = file.name;
+        nameSpan.textContent = file.name;
+
+        const sizeSpan = document.createElement("span");
+        sizeSpan.className = "queue-item-size";
+        sizeSpan.textContent = formatBytes(file.size);
+
+        left.append(badge, nameSpan, sizeSpan);
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "mini-btn";
+        removeBtn.title = "Remover da seleção";
+        removeBtn.setAttribute("aria-label", `Remover ${file.name} da seleção`);
+        removeBtn.innerHTML = '<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+        removeBtn.addEventListener("click", () => {
+          queuedFiles.splice(idx, 1);
+          renderUploadQueue();
+        });
+
+        row.append(left, removeBtn);
+        queueList.appendChild(row);
+      });
+    }
+
+    docsDropzone.addEventListener("click", () => docsFileInput.click());
+    docsDropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        docsFileInput.click();
+      }
+    });
+
+    docsFileInput.addEventListener("change", () => {
+      if (docsFileInput.files?.length) addFilesToQueue(Array.from(docsFileInput.files));
+    });
+
+    docsDropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      docsDropzone.classList.add("dragover");
+    });
+
+    docsDropzone.addEventListener("dragleave", () => {
+      docsDropzone.classList.remove("dragover");
+    });
+
+    docsDropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      docsDropzone.classList.remove("dragover");
+      if (e.dataTransfer?.files?.length) addFilesToQueue(Array.from(e.dataTransfer.files));
+    });
+
+    clearQueueBtn.addEventListener("click", () => {
+      queuedFiles = [];
+      renderUploadQueue();
+    });
+
+    uploadSubmitBtn.addEventListener("click", async () => {
+      if (queuedFiles.length === 0) return;
+
+      uploadSubmitBtn.disabled = true;
+      clearQueueBtn.disabled = true;
+      const prevBtnText = uploadSubmitLabel.textContent;
+      uploadSubmitLabel.textContent = "Importando e indexando…";
+      showDocsToast("Enviando documentos e atualizando índice FAISS…", "info", true);
+
+      const formData = new FormData();
+      for (const file of queuedFiles) {
+        formData.append("files", file, file.name);
+      }
+      formData.append("subpath", importSubpathInput.value.trim());
+      formData.append("overwrite", importOverwriteCheckbox.checked ? "true" : "false");
+      formData.append("auto_ingest", "true");
+
+      try {
+        const res = await apiFetch("/documents/import", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+
+        queuedFiles = [];
+        renderUploadQueue();
+        setStats(data);
+
+        if (data.documents) {
+          updateDocumentsState(data.documents);
+        } else {
+          await loadDocumentsList();
+        }
+
+        showDocsToast(
+          `${data.imported_count} documento(s) importado(s) e indexado(s) (${data.vectors} vetores).`,
+          "ok"
+        );
+      } catch (err) {
+        showDocsToast(err.message, "err");
+      } finally {
+        uploadSubmitBtn.disabled = false;
+        clearQueueBtn.disabled = false;
+        if (queuedFiles.length > 0) uploadSubmitLabel.textContent = prevBtnText;
+      }
+    });
+
+    function updateDocumentsState(docsData) {
+      cachedDocuments = Array.isArray(docsData.documents) ? docsData.documents : [];
+      const totalFiles = docsData.total_files ?? cachedDocuments.length;
+      const totalChunks = docsData.total_chunks ?? 0;
+      docsSummaryPill.textContent = `${totalFiles} arq. · ${totalChunks} chunks`;
+      setStats({ docs_count: totalFiles });
+      renderDocumentsList();
+    }
+
+    function renderDocsSkeleton() {
+      docsListContainer.innerHTML = '<div class="skeleton-list"><div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div></div>';
+    }
+
+    async function loadDocumentsList() {
+      if (cachedDocuments.length === 0) renderDocsSkeleton();
+      try {
+        const res = await apiFetch("/documents");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+        if (data.status) setStats(data.status);
+        updateDocumentsState(data);
+      } catch (err) {
+        docsListContainer.innerHTML = "";
+        showDocsToast(`Erro ao carregar documentos: ${err.message}`, "err");
+      }
+    }
+
+    function attachConfirmDelete(button, labelDefault, onConfirm) {
+      let armed = false;
+      let timer = null;
+      button.addEventListener("click", async () => {
+        if (!armed) {
+          armed = true;
+          button.classList.add("confirming");
+          button.textContent = "Confirmar?";
+          timer = setTimeout(() => {
+            armed = false;
+            button.classList.remove("confirming");
+            button.textContent = labelDefault;
+          }, 3200);
+          return;
+        }
+        clearTimeout(timer);
+        armed = false;
+        button.disabled = true;
+        button.textContent = "Excluindo…";
+        try {
+          await onConfirm();
+        } finally {
+          button.disabled = false;
+          button.classList.remove("confirming");
+          button.textContent = labelDefault;
+        }
+      });
+    }
+
+    async function deleteTargetPath(targetPath) {
+      showDocsToast(`Removendo '${targetPath}' e atualizando índice…`, "info", true);
+      try {
+        const res = await apiFetch(`/documents?path=${encodeURIComponent(targetPath)}`, {
+          method: "DELETE",
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+        setStats(data);
+        if (data.documents) {
+          updateDocumentsState(data.documents);
+        } else {
+          await loadDocumentsList();
+        }
+        showDocsToast(`Removido com sucesso (${data.deleted_count} arquivo(s) .md).`, "ok");
+      } catch (err) {
+        showDocsToast(`Erro ao excluir: ${err.message}`, "err");
+      }
+    }
+
+    function renderDocumentsList() {
+      const filter = docsSearchInput.value.trim().toLowerCase();
+      docsSearchClear.hidden = filter.length === 0;
+
+      const filtered = cachedDocuments.filter((doc) => {
+        if (!filter) return true;
+        return (
+          (doc.name || "").toLowerCase().includes(filter) ||
+          (doc.folder || "").toLowerCase().includes(filter) ||
+          (doc.path || "").toLowerCase().includes(filter)
+        );
+      });
+
+      docsListContainer.innerHTML = "";
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "docs-empty";
+        const msg = document.createElement("p");
+        msg.textContent = cachedDocuments.length === 0
+          ? "Nenhum documento Markdown em docs/. Selecione arquivos .md ou .zip acima para indexar."
+          : `Nenhum documento corresponde a “${docsSearchInput.value.trim()}”.`;
+        empty.appendChild(msg);
+        if (filter) {
+          const resetFilterBtn = document.createElement("button");
+          resetFilterBtn.type = "button";
+          resetFilterBtn.className = "btn btn-secondary";
+          resetFilterBtn.textContent = "Limpar filtro";
+          resetFilterBtn.addEventListener("click", () => {
+            docsSearchInput.value = "";
+            renderDocumentsList();
+            docsSearchInput.focus();
+          });
+          empty.appendChild(resetFilterBtn);
+        }
+        docsListContainer.appendChild(empty);
+        return;
+      }
+
+      const groups = new Map();
+      for (const doc of filtered) {
+        const folderKey = doc.folder || "";
+        if (!groups.has(folderKey)) groups.set(folderKey, []);
+        groups.get(folderKey).push(doc);
+      }
+
+      for (const [folder, docs] of groups.entries()) {
+        const groupEl = document.createElement("div");
+        groupEl.className = "doc-folder-group";
+
+        const headerEl = document.createElement("div");
+        headerEl.className = "doc-folder-header";
+
+        const folderTitle = document.createElement("span");
+        folderTitle.className = "doc-folder-name";
+        folderTitle.textContent = folder ? `docs/${folder}` : "docs/ (raiz)";
+        headerEl.appendChild(folderTitle);
+
+        const headerRight = document.createElement("div");
+        headerRight.className = "doc-row-actions";
+
+        const countSpan = document.createElement("span");
+        countSpan.className = "queue-item-size";
+        countSpan.textContent = `${docs.length} arq.`;
+        headerRight.appendChild(countSpan);
+
+        if (folder) {
+          const delFolderBtn = document.createElement("button");
+          delFolderBtn.type = "button";
+          delFolderBtn.className = "mini-btn danger";
+          delFolderBtn.textContent = "Excluir pasta";
+          delFolderBtn.title = `Remover a pasta '${folder}' e todos os seus documentos`;
+          attachConfirmDelete(delFolderBtn, "Excluir pasta", () => deleteTargetPath(folder));
+          headerRight.appendChild(delFolderBtn);
+        }
+
+        headerEl.appendChild(headerRight);
+        groupEl.appendChild(headerEl);
+
+        for (const doc of docs) {
+          const row = document.createElement("div");
+          row.className = "doc-row";
+
+          const mainRow = document.createElement("div");
+          mainRow.className = "doc-row-main";
+
+          const info = document.createElement("div");
+          info.className = "doc-row-info";
+
+          const nameLine = document.createElement("div");
+          nameLine.className = "doc-name-line";
+
+          const badge = document.createElement("span");
+          badge.className = "ext-badge md";
+          badge.textContent = "MD";
+
+          const nameEl = document.createElement("span");
+          nameEl.className = "doc-name";
+          nameEl.title = doc.path;
+          nameEl.textContent = doc.name;
+
+          nameLine.append(badge, nameEl);
+
+          const submeta = document.createElement("div");
+          submeta.className = "doc-submeta";
+
+          const sizeEl = document.createElement("span");
+          sizeEl.textContent = formatBytes(doc.size_bytes);
+
+          const statusEl = document.createElement("span");
+          statusEl.className = "doc-status";
+          const dot = document.createElement("span");
+          const label = document.createElement("span");
+          if (doc.indexed && doc.up_to_date) {
+            dot.className = "status-dot ok";
+            label.textContent = `${doc.chunks} chunks`;
+          } else if (doc.indexed) {
+            dot.className = "status-dot warn";
+            label.textContent = `${doc.chunks} chunks (reindexar)`;
+          } else {
+            dot.className = "status-dot warn";
+            label.textContent = "Não indexado";
+          }
+          statusEl.append(dot, label);
+          submeta.append(sizeEl, document.createTextNode("·"), statusEl);
+
+          info.append(nameLine, submeta);
+
+          const actions = document.createElement("div");
+          actions.className = "doc-row-actions";
+
+          const previewDiv = document.createElement("div");
+          previewDiv.className = "doc-preview";
+
+          const viewBtn = document.createElement("button");
+          viewBtn.type = "button";
+          viewBtn.className = "mini-btn";
+          viewBtn.textContent = "Ver";
+          viewBtn.setAttribute("aria-expanded", "false");
+          let loadedContent = false;
+          viewBtn.addEventListener("click", async () => {
+            const isOpen = previewDiv.classList.toggle("open");
+            viewBtn.textContent = isOpen ? "Ocultar" : "Ver";
+            viewBtn.setAttribute("aria-expanded", String(isOpen));
+            if (isOpen && !loadedContent) {
+              previewDiv.textContent = "Carregando conteúdo…";
+              try {
+                const res = await apiFetch(`/documents/content?path=${encodeURIComponent(doc.path)}`);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+                previewDiv.textContent = data.content || "(arquivo vazio)";
+                loadedContent = true;
+              } catch (err) {
+                previewDiv.textContent = `Erro ao ler arquivo: ${err.message}`;
+              }
+            }
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "mini-btn danger";
+          delBtn.textContent = "Excluir";
+          attachConfirmDelete(delBtn, "Excluir", () => deleteTargetPath(doc.path));
+
+          actions.append(viewBtn, delBtn);
+          mainRow.append(info, actions);
+          row.append(mainRow, previewDiv);
+          groupEl.appendChild(row);
+        }
+
+        docsListContainer.appendChild(groupEl);
+      }
+    }
+
+    docsSearchInput.addEventListener("input", renderDocumentsList);
+    docsSearchClear.addEventListener("click", () => {
+      docsSearchInput.value = "";
+      renderDocumentsList();
+      docsSearchInput.focus();
+    });
+    refreshDocsBtn.addEventListener("click", loadDocumentsList);
+
+    /* --- Renderizador Markdown Seguro (XSS-safe) --- */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatInlineMarkdown(escapedLine) {
+      let out = escapedLine;
+      const codeTokens = [];
+      out = out.replace(/`([^`]+)`/g, (_, code) => {
+        const idx = codeTokens.length;
+        codeTokens.push(`<code>${code}</code>`);
+        return `\u0000CODE${idx}\u0000`;
+      });
+      out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+      out = out.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codeTokens[Number(i)]);
+      return out;
+    }
+
+    function renderMarkdownInto(container, rawText) {
+      container.innerHTML = "";
+      container.classList.add("md-content");
+      const text = String(rawText ?? "").replace(/\r\n/g, "\n");
+
+      // Divide blocos de código cercados por ```
+      const parts = text.split(/(```[^\n]*\n[\s\S]*?```)/g);
+      for (const part of parts) {
+        if (!part) continue;
+        const fenceMatch = part.match(/^```([^\n]*)\n([\s\S]*?)```$/);
+        if (fenceMatch) {
+          const lang = fenceMatch[1].trim() || "código";
+          const codeText = fenceMatch[2].replace(/\n$/, "");
+
+          const wrap = document.createElement("div");
+          wrap.className = "code-block-wrap";
+
+          const head = document.createElement("div");
+          head.className = "code-block-head";
+          const langSpan = document.createElement("span");
+          langSpan.textContent = lang;
+
+          const copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "code-copy-btn";
+          copyBtn.innerHTML = `${ICON_COPY} Copiar`;
+          copyBtn.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(codeText);
+              copyBtn.innerHTML = `${ICON_CHECK} Copiado`;
+              setTimeout(() => { copyBtn.innerHTML = `${ICON_COPY} Copiar`; }, 1800);
+            } catch (_) {}
+          });
+
+          head.append(langSpan, copyBtn);
+          const pre = document.createElement("pre");
+          const code = document.createElement("code");
+          code.textContent = codeText;
+          pre.appendChild(code);
+          wrap.append(head, pre);
+          container.appendChild(wrap);
+          continue;
+        }
+
+        const lines = part.split("\n");
+        let listEl = null;
+        let listType = null;
+        let paraLines = [];
+
+        const flushPara = () => {
+          if (!paraLines.length) return;
+          const p = document.createElement("p");
+          p.innerHTML = paraLines.map((l) => formatInlineMarkdown(escapeHtml(l))).join("<br>");
+          container.appendChild(p);
+          paraLines = [];
+        };
+
+        const flushList = () => {
+          if (listEl) {
+            container.appendChild(listEl);
+            listEl = null;
+            listType = null;
+          }
+        };
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) {
+            flushPara();
+            flushList();
+            continue;
+          }
+
+          const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+          if (headingMatch) {
+            flushPara();
+            flushList();
+            const level = Math.min(4, headingMatch[1].length);
+            const h = document.createElement(`h${level}`);
+            h.innerHTML = formatInlineMarkdown(escapeHtml(headingMatch[2]));
+            container.appendChild(h);
+            continue;
+          }
+
+          const quoteMatch = trimmed.match(/^>\s?(.*)$/);
+          if (quoteMatch) {
+            flushPara();
+            flushList();
+            const bq = document.createElement("blockquote");
+            bq.innerHTML = formatInlineMarkdown(escapeHtml(quoteMatch[1]));
+            container.appendChild(bq);
+            continue;
+          }
+
+          const ulMatch = trimmed.match(/^[-*•]\s+(.+)$/);
+          if (ulMatch) {
+            flushPara();
+            if (listType !== "ul") {
+              flushList();
+              listEl = document.createElement("ul");
+              listType = "ul";
+            }
+            const li = document.createElement("li");
+            li.innerHTML = formatInlineMarkdown(escapeHtml(ulMatch[1]));
+            listEl.appendChild(li);
+            continue;
+          }
+
+          const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+          if (olMatch) {
+            flushPara();
+            if (listType !== "ol") {
+              flushList();
+              listEl = document.createElement("ol");
+              listType = "ol";
+            }
+            const li = document.createElement("li");
+            li.innerHTML = formatInlineMarkdown(escapeHtml(olMatch[1]));
+            listEl.appendChild(li);
+            continue;
+          }
+
+          flushList();
+          paraLines.push(line);
+        }
+
+        flushPara();
+        flushList();
+      }
+    }
+
+    /* --- Scroll discipline --- */
+    function isChatNearBottom() {
+      return chat.scrollHeight - chat.scrollTop - chat.clientHeight < 90;
+    }
+
+    function scrollChatToBottom(force = false) {
+      if (!force && userScrolledUp) return;
+      chat.scrollTo({
+        top: chat.scrollHeight,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+    }
+
+    chat.addEventListener("scroll", () => {
+      const nearBottom = isChatNearBottom();
+      userScrolledUp = !nearBottom;
+      scrollBottomBtn.classList.toggle("visible", !nearBottom && chat.scrollHeight > chat.clientHeight + 120);
+    }, { passive: true });
+
+    scrollBottomBtn.addEventListener("click", () => {
+      userScrolledUp = false;
+      scrollChatToBottom(true);
+    });
+
+    /* --- Mensagens e Diagnóstico --- */
+    function appendMessage(text, role, extraClass = "") {
+      if (emptyState.parentNode === chatInner) {
+        chatInner.removeChild(emptyState);
+      }
+      const div = document.createElement("div");
+      div.className = `message ${role} ${extraClass}`.trim();
+      const body = document.createElement("div");
+      body.className = "message-body";
+      if (text) body.textContent = text;
+      div.appendChild(body);
+      chatInner.appendChild(div);
+      scrollChatToBottom(role === "user");
+      return { container: div, body };
+    }
+
+    function autoGrowTextarea() {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 140) + "px";
+    }
+
+    input.addEventListener("input", autoGrowTextarea);
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        if (!activeAbortController) form.requestSubmit();
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      closeMoreMenu();
+      if (activeAbortController) activeAbortController.abort();
+      chatInner.innerHTML = "";
+      chatInner.appendChild(emptyState);
+      scrollBottomBtn.classList.remove("visible");
+      input.focus();
+    });
+
+    function fmtLatency(ms) {
+      if (ms == null) return "";
+      return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
+    }
+
+    function renderDiagnosticsPanel(diag) {
+      const panel = document.createElement("div");
+      panel.className = "diag-panel";
+
+      const grid = document.createElement("div");
+      grid.className = "diag-grid";
+
+      const cfg = diag.config || {};
+      const cacheInfo = diag.cache || {};
+      const kvItems = [
+        ["RERANK_TOP_N", cfg.RERANK_TOP_N],
+        ["RERANK_THRESHOLD", cfg.RERANK_SCORE_THRESHOLD],
+        ["HYBRID_SEARCH_K", cfg.HYBRID_SEARCH_K],
+        ["CACHE_DIST_MAX", cfg.CACHE_DISTANCE_THRESHOLD],
+        ["CHAT_TEMP", cfg.CHAT_TEMPERATURE],
+        ["Candidatos híbridos", diag.hybrid_count],
+        ["Após rerank", diag.reranked_count],
+      ];
+      if (cacheInfo.nearest_distance !== null && cacheInfo.nearest_distance !== undefined) {
+        kvItems.push(["Menor dist. cache", cacheInfo.nearest_distance]);
+      }
+
+      for (const [label, val] of kvItems) {
+        if (val === undefined) continue;
+        const item = document.createElement("div");
+        item.className = "diag-kv";
+        const lEl = document.createElement("span");
+        lEl.className = "diag-kv-label";
+        lEl.textContent = label;
+        const vEl = document.createElement("span");
+        vEl.className = "diag-kv-val";
+        vEl.textContent = String(val);
+        item.append(lEl, vEl);
+        grid.appendChild(item);
+      }
+      panel.appendChild(grid);
+
+      const chunks = Array.isArray(diag.chunks) ? diag.chunks : [];
+      if (chunks.length > 0) {
+        const list = document.createElement("div");
+        list.className = "diag-chunks";
+        for (const ch of chunks) {
+          const card = document.createElement("div");
+          card.className = "diag-chunk";
+
+          const header = document.createElement("div");
+          header.className = "diag-chunk-header";
+          const srcShort = (ch.source || "").split("/").pop() || ch.source || "chunk";
+          const sec = ch.section ? ` › ${ch.section}` : "";
+
+          const left = document.createElement("span");
+          left.className = "diag-chunk-title";
+          left.textContent = `#${ch.rank} ${srcShort}${sec}`;
+
+          const right = document.createElement("span");
+          right.className = "diag-chunk-scores";
+          const scores = [];
+          if (ch.relevance_score != null) scores.push(`rerank ${ch.relevance_score}`);
+          if (ch.vector_distance != null) scores.push(`dist ${ch.vector_distance}`);
+          if (ch.bm25_score != null) scores.push(`bm25 ${ch.bm25_score}`);
+          if (ch.rrf_score != null) scores.push(`rrf ${ch.rrf_score}`);
+          right.textContent = scores.join(" · ");
+
+          header.append(left, right);
+
+          const preview = document.createElement("div");
+          preview.className = "diag-chunk-preview";
+          preview.textContent = ch.preview || "";
+
+          card.append(header, preview);
+
+          if ((ch.preview || "").length > 180) {
+            const toggleBtn = document.createElement("button");
+            toggleBtn.type = "button";
+            toggleBtn.className = "diag-chunk-toggle";
+            toggleBtn.textContent = "Ver trecho completo";
+            toggleBtn.addEventListener("click", () => {
+              const exp = card.classList.toggle("expanded");
+              toggleBtn.textContent = exp ? "Recolher" : "Ver trecho completo";
+            });
+            card.appendChild(toggleBtn);
+          }
+
+          list.appendChild(card);
+        }
+        panel.appendChild(list);
+      }
+      return panel;
+    }
+
+    function setComposerLoading(loading) {
+      input.disabled = loading;
+      submitBtn.classList.toggle("is-stop", loading);
+      submitBtn.type = loading ? "button" : "submit";
+      submitIconSend.hidden = loading;
+      submitIconStop.hidden = !loading;
+      submitLabel.textContent = loading ? "Parar" : "Enviar";
+      submitBtn.setAttribute("aria-label", loading ? "Cancelar consulta" : "Enviar pergunta");
+    }
+
+    submitBtn.addEventListener("click", () => {
+      if (activeAbortController) {
+        activeAbortController.abort();
+      }
+    });
+
+    async function sendQuestion(question) {
+      if (!question || activeAbortController) return;
+
+      userScrolledUp = false;
+      input.value = "";
+      input.style.height = "auto";
+
+      appendMessage(question, "user");
+      const loadingMsg = appendMessage("", "bot");
+      loadingMsg.container.setAttribute("aria-busy", "true");
+
+      const thinkingRow = document.createElement("div");
+      thinkingRow.className = "thinking-row";
+      const thinkingDot = document.createElement("span");
+      thinkingDot.className = "thinking-dot";
+      const thinkingText = document.createElement("span");
+      thinkingText.textContent = "Consultando documentos…";
+      const thinkingElapsed = document.createElement("span");
+      thinkingElapsed.className = "thinking-elapsed";
+      thinkingRow.append(thinkingDot, thinkingText, thinkingElapsed);
+      loadingMsg.body.appendChild(thinkingRow);
+
+      const startedAt = Date.now();
+      const escalateTimer = setTimeout(() => {
+        thinkingText.textContent = "Buscando contexto e gerando resposta…";
+      }, 2400);
+      const elapsedInterval = setInterval(() => {
+        const secs = Math.floor((Date.now() - startedAt) / 1000);
+        if (secs >= 2) thinkingElapsed.textContent = `${secs}s`;
+      }, 1000);
+
+      const controller = new AbortController();
+      activeAbortController = controller;
+      setComposerLoading(true);
+
+      const currentConfig = readConfigFromForm();
+
+      try {
+        const res = await apiFetch("/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, config: currentConfig }),
+          signal: controller.signal,
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+
+        loadingMsg.container.removeAttribute("aria-busy");
+        const rawAnswer = data.answer ?? "Sem resposta.";
+        renderMarkdownInto(loadingMsg.body, rawAnswer);
+
+        const sources = Array.isArray(data.sources) ? data.sources : [];
+        const diag = data.diagnostics || null;
+
+        const footerDiv = document.createElement("div");
+        footerDiv.className = "msg-footer";
+
+        const metaRow = document.createElement("div");
+        metaRow.className = "msg-meta-row";
+
+        const statusInline = document.createElement("span");
+        statusInline.className = "status-inline";
+        const dot = document.createElement("span");
+        const statusParts = [];
+
+        if (data.cached) {
+          dot.className = "status-dot hit";
+          const dist = diag?.cache?.nearest_distance;
+          statusParts.push(dist != null ? `Cache hit (dist ${dist})` : "Cache hit");
+        } else if (diag?.cache) {
+          dot.className = "status-dot";
+          if (!diag.cache.enabled) {
+            statusParts.push("Cache desativado");
+          } else if (diag.cache.nearest_distance != null) {
+            statusParts.push(`Cache miss (dist ${diag.cache.nearest_distance})`);
+          } else {
+            statusParts.push("Cache miss");
+          }
+        }
+
+        if (diag?.latency_ms != null) {
+          statusParts.push(fmtLatency(diag.latency_ms));
+        }
+
+        if (statusParts.length > 0) {
+          statusInline.append(dot, document.createTextNode(statusParts.join(" · ")));
+          metaRow.appendChild(statusInline);
+        }
+
+        if (sources.length > 0) {
+          const sourcesList = document.createElement("div");
+          sourcesList.className = "sources-list";
+          for (const src of sources) {
+            const fname = src.split("/").pop() || src;
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "source-chip";
+            chip.title = `Abrir ${src} no gerenciador de documentos`;
+            chip.innerHTML = `${ICON_FILE}<span></span>`;
+            chip.querySelector("span").textContent = fname;
+            chip.addEventListener("click", () => openDocsModal(fname));
+            sourcesList.appendChild(chip);
+          }
+          metaRow.appendChild(sourcesList);
+        }
+
+        const actionsBar = document.createElement("div");
+        actionsBar.className = "msg-actions-bar";
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "mini-btn";
+        copyBtn.innerHTML = `${ICON_COPY} Copiar`;
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(rawAnswer);
+            copyBtn.classList.add("done");
+            copyBtn.innerHTML = `${ICON_CHECK} Copiado`;
+            setTimeout(() => {
+              copyBtn.classList.remove("done");
+              copyBtn.innerHTML = `${ICON_COPY} Copiar`;
+            }, 1800);
+          } catch (_) {}
+        });
+        actionsBar.appendChild(copyBtn);
+
+        let diagPanel = null;
+        if (diag) {
+          diagPanel = renderDiagnosticsPanel(diag);
+          const diagBtn = document.createElement("button");
+          diagBtn.type = "button";
+          diagBtn.className = "mini-btn";
+          diagBtn.setAttribute("aria-expanded", "false");
+          diagBtn.innerHTML = `${ICON_SLIDERS} Diagnóstico`;
+          diagBtn.addEventListener("click", () => {
+            const open = diagPanel.classList.toggle("open");
+            diagBtn.classList.toggle("active", open);
+            diagBtn.setAttribute("aria-expanded", String(open));
+          });
+          actionsBar.appendChild(diagBtn);
+        }
+
+        const retryBtn = document.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.className = "mini-btn";
+        retryBtn.title = "Executar esta pergunta novamente com os parâmetros atuais";
+        retryBtn.innerHTML = `${ICON_REFRESH} Testar de novo`;
+        retryBtn.addEventListener("click", () => sendQuestion(question));
+        actionsBar.appendChild(retryBtn);
+
+        footerDiv.append(metaRow, actionsBar);
+        loadingMsg.container.appendChild(footerDiv);
+        if (diagPanel) loadingMsg.container.appendChild(diagPanel);
+
+        refreshStats();
+      } catch (err) {
+        loadingMsg.container.removeAttribute("aria-busy");
+        const isAbort = err && err.name === "AbortError";
+        if (!isAbort) loadingMsg.container.classList.add("error");
+        loadingMsg.body.innerHTML = "";
+
+        const errText = document.createElement("p");
+        errText.textContent = isAbort
+          ? "Consulta cancelada."
+          : `Não foi possível concluir a consulta: ${err.message}`;
+        loadingMsg.body.appendChild(errText);
+
+        const actionsBar = document.createElement("div");
+        actionsBar.className = "msg-actions-bar";
+        actionsBar.style.marginTop = "0.65rem";
+
+        const retryBtn = document.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.className = "mini-btn";
+        retryBtn.innerHTML = `${ICON_REFRESH} Tentar novamente`;
+        retryBtn.addEventListener("click", () => sendQuestion(question));
+        actionsBar.appendChild(retryBtn);
+        loadingMsg.container.appendChild(actionsBar);
+      } finally {
+        clearTimeout(escalateTimer);
+        clearInterval(elapsedInterval);
+        activeAbortController = null;
+        setComposerLoading(false);
+        if (!isOverlayDrawerMode()) input.focus();
+        scrollChatToBottom(false);
+      }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const question = input.value.trim();
+      if (!question) return;
+      await sendQuestion(question);
+    });
+
+    loadServerConfig();
+  </script>
+</body>
+</html>

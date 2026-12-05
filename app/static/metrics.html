@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d2027" />
+  <title>Pocket RAG — Métricas</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: oklch(16.5% 0.008 250);
+      --surface: oklch(20% 0.009 250);
+      --surface-elevated: oklch(23.5% 0.01 250);
+      --surface-hover: oklch(25.5% 0.011 250);
+      --border: oklch(29.5% 0.01 250);
+      --border-subtle: oklch(25% 0.009 250);
+      --text: oklch(94.5% 0.005 250);
+      --text-secondary: oklch(80% 0.009 250);
+      --muted: oklch(67% 0.012 250);
+
+      --accent: oklch(72% 0.12 235);
+      --accent-hover: oklch(77% 0.12 235);
+      --accent-soft: color-mix(in oklch, var(--accent) 10%, transparent);
+      --accent-border: color-mix(in oklch, var(--accent) 34%, transparent);
+      --on-accent: oklch(17% 0.02 250);
+
+      --success: oklch(68% 0.13 150);
+      --warning: oklch(76% 0.13 78);
+      --error: oklch(64% 0.16 25);
+      --error-soft: color-mix(in oklch, var(--error) 14%, transparent);
+      --error-text: oklch(82% 0.09 25);
+
+      --r-xs: 4px;
+      --r-sm: 6px;
+      --r-md: 8px;
+      --r-lg: 12px;
+      --r-xl: 16px;
+
+      --shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.22), 0 1px 3px oklch(0% 0 0 / 0.14);
+      --shadow-pop: 0 2px 6px oklch(0% 0 0 / 0.34), 0 16px 40px oklch(0% 0 0 / 0.52);
+
+      --font-ui: "Inter", "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "JetBrains Mono", "IBM Plex Mono", SFMono-Regular, Menlo, monospace;
+
+      --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --dur-fast: 120ms;
+      --dur-base: 180ms;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      background-color: var(--bg);
+      overflow-x: clip;
+    }
+
+    body {
+      font-family: var(--font-ui);
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+      min-height: 100vh;
+      min-height: 100dvh;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    button, a, select, input, label {
+      touch-action: manipulation;
+    }
+
+    button, select, input {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: -100px;
+      left: 12px;
+      z-index: 200;
+      background: var(--accent);
+      color: var(--on-accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.55rem 0.9rem;
+      border-radius: var(--r-md);
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      top: max(12px, env(safe-area-inset-top));
+    }
+
+    .icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Cabeçalho sticky */
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: color-mix(in oklch, var(--surface) 92%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding-top: env(safe-area-inset-top);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    .topbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 0.6rem clamp(0.85rem, 2.5vw, 1.5rem);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem 1rem;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      min-width: 0;
+    }
+
+    h1 {
+      font-size: clamp(1rem, 0.94rem + 0.35vw, 1.15rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .updated-at {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .btn, select.ctrl-select {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      min-height: 36px;
+      padding: 0 0.75rem;
+      border-radius: var(--r-md);
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      cursor: pointer;
+      transition:
+        color var(--dur-fast) var(--ease-out),
+        border-color var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-out),
+        transform var(--dur-fast) var(--ease-out);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    select.ctrl-select {
+      color: var(--text);
+      padding-right: 1.65rem;
+      font-family: var(--font-ui);
+    }
+
+    .auto-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.42rem;
+      min-height: 36px;
+      padding: 0 0.7rem;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .auto-toggle input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+
+    .auto-toggle:has(input:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background-color var(--dur-base) var(--ease-out);
+    }
+
+    .auto-toggle:has(input:checked) {
+      border-color: var(--accent-border);
+      color: var(--text);
+      background: var(--accent-soft);
+    }
+
+    .auto-toggle:has(input:checked) .live-dot {
+      background: var(--accent);
+    }
+
+    /* Conteúdo principal */
+    main {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: clamp(0.9rem, 2.2vw, 1.35rem) clamp(0.85rem, 2.5vw, 1.5rem) max(2rem, env(safe-area-inset-bottom));
+      padding-left: max(clamp(0.85rem, 2.5vw, 1.5rem), env(safe-area-inset-left));
+      padding-right: max(clamp(0.85rem, 2.5vw, 1.5rem), env(safe-area-inset-right));
+      display: grid;
+      gap: 1rem;
+    }
+
+    /* Banner de erro com retry */
+    .error-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-radius: var(--r-lg);
+      background: var(--error-soft);
+      border: 1px solid color-mix(in oklch, var(--error) 45%, transparent);
+      color: var(--error-text);
+      font-size: 0.85rem;
+    }
+
+    .error-banner.show {
+      display: flex;
+    }
+
+    /* Grade de KPIs com hierarquia (1 Hero + 3 Suporte) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1.35fr repeat(3, 1fr);
+      gap: 0.75rem;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.55rem;
+      min-width: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-card.hero {
+      background: color-mix(in oklch, var(--accent) 7%, var(--surface));
+      border-color: var(--accent-border);
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 500;
+    }
+
+    .kpi-card.hero .kpi-label {
+      color: var(--text-secondary);
+    }
+
+    .kpi-main {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 1.6rem;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      color: var(--text);
+    }
+
+    .kpi-card.hero .kpi-value {
+      font-size: clamp(1.75rem, 1.5rem + 0.8vw, 2.1rem);
+      color: var(--accent);
+    }
+
+    .kpi-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .sparkline {
+      width: 96px;
+      height: 32px;
+      flex-shrink: 0;
+      overflow: visible;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-dot.ok { background: var(--success); }
+    .status-dot.hit { background: var(--accent); }
+    .status-dot.miss { background: var(--muted); }
+    .status-dot.warn { background: var(--warning); }
+    .status-dot.err { background: var(--error); }
+
+    /* Painéis de gráficos e tabelas */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 1rem 1.1rem;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.75rem;
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+      min-width: 0;
+    }
+
+    h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .panel-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    /* Leitura interativa ao passar mouse ou arrastar dedo no gráfico */
+    .chart-readout {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+      min-height: 1.15em;
+      text-align: right;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      touch-action: pan-y;
+    }
+
+    svg.chart {
+      width: 100%;
+      height: 196px;
+      display: block;
+      user-select: none;
+    }
+
+    svg text {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legend {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+    }
+
+    .legend-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Tabelas responsivas */
+    .table-head-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .scroll-hint {
+      display: none;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .scroll {
+      overflow-x: auto;
+      scrollbar-gutter: stable;
+      margin: 0 -0.25rem;
+      padding: 0 0.25rem;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--surface);
+      color: var(--muted);
+      font-family: var(--font-ui);
+      font-size: 0.74rem;
+      font-weight: 500;
+      border-bottom: 1px solid var(--border);
+      z-index: 1;
+    }
+
+    th, td {
+      text-align: right;
+      padding: 0.62rem 0.7rem;
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+      font-family: var(--font-ui);
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Barra de proporção na tabela de etapas */
+    .bar-cell {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.55rem;
+    }
+
+    .prop-track {
+      width: 56px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border-subtle);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .prop-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .outcome-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: var(--font-ui);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.82rem;
+      padding: 2.2rem 0.75rem;
+      text-align: center;
+    }
+
+    .err-text {
+      color: var(--error-text);
+    }
+
+    /* Skeleton de carregamento */
+    .skel {
+      background: linear-gradient(90deg, var(--bg) 0%, var(--surface-elevated) 50%, var(--bg) 100%);
+      background-size: 200% 100%;
+      border-radius: var(--r-sm);
+      animation: shimmer 1.3s ease-in-out infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .skel-num { height: 28px; width: 65%; }
+    .skel-sub { height: 14px; width: 45%; }
+    .skel-chart { height: 196px; width: 100%; border-radius: var(--r-md); }
+
+    /* Modal de autenticação */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: oklch(0% 0 0 / 0.65);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 80;
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-dialog {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      width: min(440px, 100%);
+      box-shadow: var(--shadow-pop);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 0.95rem 1.15rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .modal-header p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+
+    .modal-body {
+      padding: 1rem 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .modal-body label {
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    .token-input {
+      width: 100%;
+      min-height: 44px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      padding: 0.5rem 0.7rem;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      outline: none;
+    }
+
+    .token-input:focus {
+      border-color: var(--accent);
+    }
+
+    .modal-footer {
+      padding: 0.85rem 1.15rem;
+      padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .btn:hover:not(:disabled),
+      select.ctrl-select:hover,
+      .auto-toggle:hover {
+        color: var(--text);
+        border-color: var(--muted);
+        background: var(--surface-elevated);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+        color: var(--on-accent);
+        border-color: transparent;
+      }
+
+      tbody tr:hover {
+        background: var(--surface-hover);
+      }
+    }
+
+    /* Tablet */
+    @media (max-width: 1024px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .kpi-card.hero {
+        grid-column: span 2;
+      }
+
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Mobile <= 640px */
+    @media (max-width: 640px) {
+      .topbar-inner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.55rem;
+      }
+
+      .title-group {
+        justify-content: space-between;
+      }
+
+      .updated-at {
+        display: none;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 0.45rem;
+      }
+
+      .btn, select.ctrl-select, .auto-toggle {
+        min-height: 44px;
+      }
+
+      select.ctrl-select {
+        font-size: 16px;
+        width: 100%;
+      }
+
+      .refresh-label {
+        display: none;
+      }
+
+      #refresh {
+        width: 44px;
+        padding: 0;
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.6rem;
+      }
+
+      .kpi-card {
+        padding: 0.85rem 0.9rem;
+      }
+
+      .kpi-value {
+        font-size: 1.35rem;
+      }
+
+      .sparkline {
+        width: 76px;
+        height: 28px;
+      }
+
+      .panel {
+        padding: 0.9rem;
+      }
+
+      svg.chart {
+        height: 178px;
+      }
+
+      .scroll-hint {
+        display: inline;
+      }
+
+      .prop-track {
+        display: none;
+      }
+
+      .modal-backdrop {
+        padding: 0;
+        align-items: flex-end;
+      }
+
+      .modal-dialog {
+        width: 100%;
+        border-radius: var(--r-xl) var(--r-xl) 0 0;
+        border-bottom: none;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .kpi-card.hero {
+        grid-column: span 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Pular para as métricas</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="title-group">
+        <a class="btn" href="/" aria-label="Voltar ao chat">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          <span>Chat</span>
+        </a>
+        <h1>Métricas de performance</h1>
+        <span class="updated-at" id="updated-at" aria-live="polite"></span>
+      </div>
+
+      <div class="controls">
+        <select id="range" class="ctrl-select" aria-label="Período das métricas">
+          <option value="1h">Última hora</option>
+          <option value="6h">Últimas 6 horas</option>
+          <option value="24h" selected>Últimas 24 horas</option>
+          <option value="7d">Últimos 7 dias</option>
+          <option value="30d">Últimos 30 dias</option>
+          <option value="90d">Últimos 90 dias</option>
+          <option value="all">Todo o período</option>
+        </select>
+
+        <label class="auto-toggle" title="Atualizar automaticamente a cada 30 segundos">
+          <input type="checkbox" id="auto" checked />
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>30 s</span>
+        </label>
+
+        <button id="refresh" class="btn" type="button" aria-label="Atualizar métricas agora" title="Atualizar agora">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+          <span class="refresh-label">Atualizar</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div id="error-banner" class="error-banner" role="alert">
+      <span id="error-banner-msg"></span>
+      <button type="button" id="error-retry-btn" class="btn">Tentar novamente</button>
+    </div>
+
+    <section class="kpi-grid" id="cards" aria-label="Resumo de indicadores" aria-live="polite">
+      <div class="kpi-card hero"><div class="skel skel-sub"></div><div class="skel skel-num"></div><div class="skel skel-sub"></div></div>
+      <div class="kpi-card"><div class="skel skel-sub"></div><div class="skel skel-num"></div><div class="skel skel-sub"></div></div>
+      <div class="kpi-card"><div class="skel skel-sub"></div><div class="skel skel-num"></div><div class="skel skel-sub"></div></div>
+      <div class="kpi-card"><div class="skel skel-sub"></div><div class="skel skel-num"></div><div class="skel skel-sub"></div></div>
+    </section>
+
+    <section class="charts-grid" aria-label="Séries temporais">
+      <article class="panel">
+        <div class="panel-head">
+          <div class="panel-title-wrap">
+            <h2>Consultas e hit rate do cache</h2>
+            <span class="panel-sub">Volume por intervalo e taxa de acerto</span>
+          </div>
+          <div class="chart-readout" id="readout-volume"></div>
+        </div>
+        <div class="chart-wrap" id="chart-volume"><div class="skel skel-chart"></div></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <div class="panel-title-wrap">
+            <h2>Latência das consultas</h2>
+            <span class="panel-sub">Percentis p50 e p95 por intervalo</span>
+          </div>
+          <div class="chart-readout" id="readout-latency"></div>
+        </div>
+        <div class="chart-wrap" id="chart-latency"><div class="skel skel-chart"></div></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <div class="panel-title-wrap">
+            <h2>Entradas no cache semântico</h2>
+            <span class="panel-sub">Evolução do tamanho do cache em memória</span>
+          </div>
+          <div class="chart-readout" id="readout-entries"></div>
+        </div>
+        <div class="chart-wrap" id="chart-entries"><div class="skel skel-chart"></div></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <div class="panel-title-wrap">
+            <h2>Erros por período</h2>
+            <span class="panel-sub">Ocorrências registradas em consultas ou etapas</span>
+          </div>
+          <div class="chart-readout" id="readout-errors"></div>
+        </div>
+        <div class="chart-wrap" id="chart-errors"><div class="skel skel-chart"></div></div>
+      </article>
+    </section>
+
+    <section class="panel" aria-label="Tempo por etapa">
+      <div class="table-head-row">
+        <div>
+          <h2>Tempo por etapa</h2>
+          <p class="panel-sub">Distribuição de latência por estágio do pipeline RAG</p>
+        </div>
+        <span class="scroll-hint">Deslize →</span>
+      </div>
+      <div class="scroll"><table id="kinds"></table></div>
+    </section>
+
+    <section class="panel" aria-label="Consultas mais lentas">
+      <div class="table-head-row">
+        <div>
+          <h2>Consultas mais lentas</h2>
+          <p class="panel-sub">Apenas o hash da pergunta é registrado para preservar privacidade</p>
+        </div>
+        <span class="scroll-hint">Deslize →</span>
+      </div>
+      <div class="scroll"><table id="slowest"></table></div>
+    </section>
+
+    <section class="panel" aria-label="Configurações registradas">
+      <div class="table-head-row">
+        <div>
+          <h2>Configurações registradas</h2>
+          <p class="panel-sub">Snapshots mais recentes de parâmetros ativos</p>
+        </div>
+        <span class="scroll-hint">Deslize →</span>
+      </div>
+      <div class="scroll"><table id="configs"></table></div>
+    </section>
+  </main>
+
+  <!-- Modal de Autenticação -->
+  <div id="auth-modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="auth-modal-title">Autenticação da API</h2>
+          <p>Informe o Bearer token configurado em API_TOKEN ou API_READONLY_TOKEN.</p>
+        </div>
+        <button id="auth-close-btn" class="btn" type="button" aria-label="Cancelar autenticação">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="auth-form">
+        <div class="modal-body">
+          <label for="auth-token-input">Bearer token</label>
+          <input type="password" id="auth-token-input" class="token-input" placeholder="Cole seu token de acesso" autocomplete="current-password" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="auth-cancel-btn" class="btn">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Autenticar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmtMs = (v) => (v == null ? "-" : v >= 1000 ? (v / 1000).toFixed(2) + " s" : v.toFixed(1) + " ms");
+    const fmtPct = (v) => (v == null ? "-" : (v * 100).toFixed(1) + "%");
+    const fmtInt = (v) => (v == null ? "-" : Number(v).toLocaleString("pt-BR"));
+    const fmtTime = (t, bucket) => {
+      const d = new Date(t * 1000);
+      return bucket >= 86400
+        ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
+        : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    };
+    const esc = (v) => String(v ?? "-").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+    const LABELS = {
+      query: "Consulta (total)",
+      "embed.query": "Embedding da pergunta",
+      "cache.lookup": "Busca no cache",
+      "cache.store": "Gravação no cache",
+      "cache.flush": "Flush do cache em disco",
+      "cache.cleanup": "Limpeza de expirados",
+      "cache.invalidate": "Invalidação de cache",
+      "cache.clear": "Limpar cache",
+      "retrieval.hybrid": "Busca híbrida (FAISS + BM25)",
+      rerank: "Rerank",
+      llm: "Geração (LLM)",
+      ingest: "Ingestão (total)",
+      "ingest.commit": "Commit do índice",
+      "embed.documents": "Embeddings (documentos)",
+      "embed.batch": "Embeddings (lote)",
+    };
+
+    let lastLoadedData = null;
+
+    function sparklineSvg(values, color = "oklch(72% 0.12 235)", idSuffix = "sp") {
+      const clean = values.filter((v) => v != null && Number.isFinite(v));
+      if (clean.length < 2) return "";
+      const w = 96, h = 32, pad = 3;
+      const min = Math.min(...clean);
+      const max = Math.max(...clean, min + 1e-6);
+      const pts = clean.map((v, i) => {
+        const x = pad + (i / (clean.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - min) / (max - min)) * (h - pad * 2);
+        return [x, y];
+      });
+      const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      const area = `${line} L${pts[pts.length - 1][0].toFixed(1)},${h} L${pts[0][0].toFixed(1)},${h} Z`;
+      const gradId = `spk-${idSuffix}`;
+      return `<svg class="sparkline" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${color}" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path d="${area}" fill="url(#${gradId})"/>
+        <path d="${line}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    }
+
+    function renderChart(el, readoutEl, points, series, opts = {}) {
+      if (!points || !points.length) {
+        el.innerHTML = '<div class="empty">Sem dados neste período. Faça uma consulta ou amplie o intervalo.</div>';
+        if (readoutEl) readoutEl.textContent = "";
+        return;
+      }
+
+      const rect = el.getBoundingClientRect();
+      const W = Math.max(280, Math.round(rect.width || 560));
+      const H = window.matchMedia("(max-width: 640px)").matches ? 178 : 196;
+      const hasRight = series.some((s) => s.axis === "r");
+      const pl = 42;
+      const pr = hasRight ? 40 : 12;
+      const pt = 10;
+      const pb = 24;
+      const plotW = Math.max(40, W - pl - pr);
+      const plotH = H - pt - pb;
+
+      const xs = points.map((p) => p.t);
+      const x0 = Math.min(...xs);
+      const x1 = Math.max(...xs, x0 + 1);
+      const X = (t) => pl + ((t - x0) / (x1 - x0)) * plotW;
+      const bucket = opts.bucket || 60;
+
+      const axes = {};
+      for (const s of series) {
+        const vals = points.map((p) => p[s.key]).filter((v) => v != null);
+        const max = Math.max(s.max ?? 0, ...vals, 1e-9);
+        const ax = s.axis || "l";
+        axes[ax] = Math.max(axes[ax] || 0, s.fixedMax ?? max);
+      }
+      const Y = (v, axis) => H - pb - (v / (axes[axis] || 1)) * plotH;
+
+      const uid = el.id + "-" + Math.random().toString(36).slice(2, 6);
+      let defs = "<defs>";
+      series.forEach((s, idx) => {
+        if (s.type === "area") {
+          defs += `<linearGradient id="${uid}-g${idx}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${s.color}" stop-opacity="0.18"/>
+            <stop offset="100%" stop-color="${s.color}" stop-opacity="0"/>
+          </linearGradient>`;
+        }
+      });
+      defs += "</defs>";
+
+      let svg = `<svg class="chart" role="img" aria-label="${esc(opts.ariaLabel || "Gráfico de série temporal")}" viewBox="0 0 ${W} ${H}">`;
+      svg += defs;
+
+      // Linhas de grade horizontais discretas
+      for (let i = 0; i <= 4; i++) {
+        const y = pt + (i / 4) * plotH;
+        svg += `<line x1="${pl}" x2="${W - pr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="oklch(26% 0.009 250)" stroke-width="1" />`;
+        if (axes.l != null) {
+          const val = axes.l * (1 - i / 4);
+          const lbl = opts.leftFmt ? opts.leftFmt(val) : (val >= 1000 ? (val / 1000).toFixed(1) + "k" : val.toFixed(opts.decimals ?? 0));
+          svg += `<text x="${pl - 6}" y="${(y + 3).toFixed(1)}" fill="oklch(67% 0.012 250)" font-size="10" text-anchor="end">${lbl}</text>`;
+        }
+        if (hasRight && axes.r != null) {
+          const rLbl = opts.rightPct ? Math.round(100 * (1 - i / 4)) + "%" : (axes.r * (1 - i / 4)).toFixed(0);
+          svg += `<text x="${W - pr + 6}" y="${(y + 3).toFixed(1)}" fill="oklch(67% 0.012 250)" font-size="10" text-anchor="start">${rLbl}</text>`;
+        }
+      }
+
+      // Rótulos do eixo X (menos rótulos em telas muito estreitas)
+      const xTicks = W < 360 ? [[0, 0], [2, 1]] : [[0, 0], [1, 0.5], [2, 1]];
+      for (const [i, frac] of xTicks) {
+        const t = x0 + (x1 - x0) * frac;
+        const anchor = i === 0 ? "start" : i === 2 ? "end" : "middle";
+        svg += `<text x="${X(t).toFixed(1)}" y="${H - 5}" fill="oklch(67% 0.012 250)" font-size="10" text-anchor="${anchor}">${fmtTime(t, bucket)}</text>`;
+      }
+
+      // Séries
+      series.forEach((s, idx) => {
+        const axis = s.axis || "l";
+        const pts = points.filter((p) => p[s.key] != null);
+        if (!pts.length) return;
+
+        if (s.type === "bar") {
+          const bw = Math.max(3, Math.min(18, plotW / Math.max(points.length, 1) - 2));
+          for (const p of pts) {
+            const y = Y(p[s.key], axis);
+            const bh = Math.max(0, H - pb - y);
+            svg += `<rect x="${(X(p.t) - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${s.color}" opacity="0.8" />`;
+          }
+        } else {
+          const coords = pts.map((p) => [X(p.t), Y(p[s.key], axis)]);
+          const linePath = coords.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+          if (s.type === "area") {
+            const areaPath = `${linePath} L${coords[coords.length - 1][0].toFixed(1)},${(H - pb).toFixed(1)} L${coords[0][0].toFixed(1)},${(H - pb).toFixed(1)} Z`;
+            svg += `<path d="${areaPath}" fill="url(#${uid}-g${idx})" />`;
+          }
+          svg += `<path d="${linePath}" fill="none" stroke="${s.color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />`;
+          if (pts.length <= 28) {
+            for (const [x, y] of coords) {
+              svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.3" fill="${s.color}" />`;
+            }
+          }
+        }
+      });
+
+      // Crosshair interativo (oculto por padrão)
+      svg += `<line class="scrub-line" x1="0" x2="0" y1="${pt}" y2="${H - pb}" stroke="oklch(67% 0.012 250)" stroke-dasharray="3 3" stroke-width="1" opacity="0" />`;
+      svg += `<rect class="scrub-hit" x="${pl}" y="${pt}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor: crosshair;" />`;
+      svg += "</svg>";
+
+      // Legenda somente quando há 2+ séries (evita ruído visual em série única)
+      if (series.length > 1) {
+        svg += '<div class="legend">' + series.map((s) => `<span class="legend-item"><span class="legend-swatch" style="background:${s.color}"></span>${esc(s.label)}</span>`).join("") + "</div>";
+      }
+
+      el.innerHTML = svg;
+
+      // Interação hover + toque para inspecionar pontos
+      const svgEl = el.querySelector("svg");
+      const hitEl = el.querySelector(".scrub-hit");
+      const lineEl = el.querySelector(".scrub-line");
+
+      const updateReadout = (point) => {
+        if (!readoutEl) return;
+        if (!point) {
+          readoutEl.textContent = "";
+          return;
+        }
+        const pieces = [fmtTime(point.t, bucket)];
+        for (const s of series) {
+          const val = point[s.key];
+          if (val == null) continue;
+          const formatted = s.fmt ? s.fmt(val) : fmtInt(val);
+          pieces.push(`${s.shortLabel || s.label}: ${formatted}`);
+        }
+        readoutEl.textContent = pieces.join(" · ");
+      };
+
+      const scrubFromClientX = (clientX) => {
+        const box = svgEl.getBoundingClientRect();
+        const relX = ((clientX - box.left) / box.width) * W;
+        let closest = points[0];
+        let bestDist = Infinity;
+        for (const p of points) {
+          const dist = Math.abs(X(p.t) - relX);
+          if (dist < bestDist) {
+            bestDist = dist;
+            closest = p;
+          }
+        }
+        const cx = X(closest.t).toFixed(1);
+        lineEl.setAttribute("x1", cx);
+        lineEl.setAttribute("x2", cx);
+        lineEl.setAttribute("opacity", "0.85");
+        updateReadout(closest);
+      };
+
+      const clearScrub = () => {
+        lineEl.setAttribute("opacity", "0");
+        updateReadout(null);
+      };
+
+      hitEl.addEventListener("pointermove", (e) => scrubFromClientX(e.clientX));
+      hitEl.addEventListener("pointerdown", (e) => scrubFromClientX(e.clientX));
+      hitEl.addEventListener("pointerleave", clearScrub);
+    }
+
+    function renderTable(el, headers, rows) {
+      if (!rows.length) {
+        el.innerHTML = '<tbody><tr><td class="empty">Sem dados neste período. Faça uma consulta ou amplie o intervalo.</td></tr></tbody>';
+        return;
+      }
+      el.innerHTML =
+        "<thead><tr>" + headers.map((h) => `<th>${h}</th>`).join("") + "</tr></thead>" +
+        "<tbody>" + rows.map((r) => "<tr>" + r.map((c) => `<td>${c}</td>`).join("") + "</tr>").join("") + "</tbody>";
+    }
+
+    /* --- Autenticação Bearer via Modal --- */
+    const API_TOKEN_STORAGE_KEY = "rag_api_token";
+    let pendingTokenPromise = null;
+    let resolveTokenModal = null;
+
+    function getStoredApiToken() {
+      try { return sessionStorage.getItem(API_TOKEN_STORAGE_KEY) || ""; } catch (_) { return ""; }
+    }
+    function setStoredApiToken(token) {
+      try {
+        if (token) sessionStorage.setItem(API_TOKEN_STORAGE_KEY, token);
+        else sessionStorage.removeItem(API_TOKEN_STORAGE_KEY);
+      } catch (_) {}
+    }
+
+    const authBackdrop = $("auth-modal-backdrop");
+    const authForm = $("auth-form");
+    const authInput = $("auth-token-input");
+
+    function closeAuthModal(val = "") {
+      authBackdrop.hidden = true;
+      if (resolveTokenModal) {
+        const cb = resolveTokenModal;
+        resolveTokenModal = null;
+        cb(val);
+      }
+    }
+
+    function requestApiToken() {
+      if (!pendingTokenPromise) {
+        pendingTokenPromise = new Promise((resolve) => {
+          resolveTokenModal = resolve;
+          authInput.value = "";
+          authBackdrop.hidden = false;
+          authInput.focus();
+        }).finally(() => { pendingTokenPromise = null; });
+      }
+      return pendingTokenPromise;
+    }
+
+    authForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const token = authInput.value.trim();
+      setStoredApiToken(token);
+      closeAuthModal(token);
+    });
+    $("auth-close-btn").addEventListener("click", () => closeAuthModal(""));
+    $("auth-cancel-btn").addEventListener("click", () => closeAuthModal(""));
+    authBackdrop.addEventListener("click", (e) => { if (e.target === authBackdrop) closeAuthModal(""); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !authBackdrop.hidden) closeAuthModal(""); });
+
+    async function apiFetchJson(url) {
+      const send = (token) => {
+        const headers = new Headers();
+        if (token) headers.set("Authorization", `Bearer ${token}`);
+        return fetch(url, { headers });
+      };
+      let res = await send(getStoredApiToken());
+      if (res.status === 401) {
+        const token = await requestApiToken();
+        if (token) {
+          res = await send(token);
+          if (res.status === 401) setStoredApiToken("");
+        }
+      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `Erro HTTP ${res.status}`);
+      return data;
+    }
+
+    function renderChartsFromCache() {
+      if (!lastLoadedData) return;
+      const { pts, bucket } = lastLoadedData;
+      renderChart($("chart-volume"), $("readout-volume"), pts, [
+        { key: "queries", label: "Consultas", shortLabel: "Cons.", color: "oklch(72% 0.12 235)", type: "area", axis: "l" },
+        { key: "hit_rate", label: "Hit rate", shortLabel: "Hit", color: "oklch(68% 0.13 150)", axis: "r", fixedMax: 1, fmt: fmtPct },
+      ], { bucket, rightPct: true, ariaLabel: "Consultas e taxa de acerto do cache" });
+
+      renderChart($("chart-latency"), $("readout-latency"), pts, [
+        { key: "p50_ms", label: "p50", color: "oklch(72% 0.12 235)", type: "area", fmt: fmtMs },
+        { key: "p95_ms", label: "p95", color: "oklch(76% 0.13 78)", fmt: fmtMs },
+      ], { bucket, leftFmt: (v) => v >= 1000 ? (v / 1000).toFixed(1) + "s" : Math.round(v) + "ms", ariaLabel: "Latência p50 e p95" });
+
+      renderChart($("chart-entries"), $("readout-entries"), pts, [
+        { key: "cache_entries", label: "Entradas", color: "oklch(72% 0.12 235)", type: "area" },
+      ], { bucket, ariaLabel: "Entradas no cache semântico" });
+
+      renderChart($("chart-errors"), $("readout-errors"), pts, [
+        { key: "errors", label: "Erros", color: "oklch(64% 0.16 25)", type: "bar" },
+      ], { bucket, ariaLabel: "Erros por período" });
+    }
+
+    async function load() {
+      const range = $("range").value;
+      const refreshBtn = $("refresh");
+      const errBanner = $("error-banner");
+      refreshBtn.disabled = true;
+
+      let summary, series;
+      try {
+        [summary, series] = await Promise.all([
+          apiFetchJson(`/metrics/summary?range=${range}`),
+          apiFetchJson(`/metrics/timeseries?range=${range}`),
+        ]);
+        errBanner.classList.remove("show");
+      } catch (e) {
+        $("error-banner-msg").textContent = `Não foi possível carregar as métricas (${e.message}).`;
+        errBanner.classList.add("show");
+        refreshBtn.disabled = false;
+        return;
+      } finally {
+        refreshBtn.disabled = false;
+      }
+
+      const q = summary.queries || { total: 0, hits: 0, misses: 0, hit_rate: null, errors: 0 };
+      const byKind = Object.fromEntries((summary.kinds || []).map((k) => [k.kind, k]));
+      const pts = series.points || [];
+      const bucket = series.bucket_seconds || 60;
+      lastLoadedData = { pts, bucket };
+
+      const lastEntries = pts.length ? pts[pts.length - 1].cache_entries : null;
+      const querySpark = sparklineSvg(pts.map((p) => p.queries), "oklch(72% 0.12 235)", "q");
+      const hitSpark = sparklineSvg(pts.map((p) => p.hit_rate), "oklch(68% 0.13 150)", "hr");
+
+      $("cards").innerHTML = `
+        <div class="kpi-card hero">
+          <div class="kpi-top"><span class="kpi-label">Total de consultas</span></div>
+          <div class="kpi-main">
+            <div class="kpi-value">${fmtInt(q.total)}</div>
+            ${querySpark}
+          </div>
+          <div class="kpi-sub">${fmtInt(q.hits)} hits · ${fmtInt(q.misses)} misses</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Hit rate do cache</span></div>
+          <div class="kpi-main">
+            <div class="kpi-value">${fmtPct(q.hit_rate)}</div>
+            ${hitSpark}
+          </div>
+          <div class="kpi-sub">${lastEntries != null ? `${fmtInt(lastEntries)} entradas em cache` : "Sem entradas registradas"}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Latência p50</span></div>
+          <div class="kpi-main">
+            <div class="kpi-value">${fmtMs(byKind.query?.p50_ms)}</div>
+          </div>
+          <div class="kpi-sub">p95: ${fmtMs(byKind.query?.p95_ms)} · máx: ${fmtMs(byKind.query?.max_ms)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Erros no período</span></div>
+          <div class="kpi-main">
+            <div class="kpi-value ${q.errors ? "err-text" : ""}">${fmtInt(q.errors)}</div>
+          </div>
+          <div class="kpi-sub">
+            <span class="status-dot ${q.errors ? "err" : "ok"}"></span>
+            <span>${q.errors ? "Requer investigação" : "Sem falhas registradas"}</span>
+          </div>
+        </div>
+      `;
+
+      renderChartsFromCache();
+
+      const maxP95 = Math.max(...(summary.kinds || []).map((k) => k.p95_ms || 0), 1);
+      renderTable(
+        $("kinds"),
+        ["Etapa", "Qtde", "Média", "p50", "p95", "Máx", "Erros"],
+        (summary.kinds || []).map((k) => {
+          const pct = Math.max(2, Math.min(100, Math.round(((k.p95_ms || 0) / maxP95) * 100)));
+          return [
+            esc(LABELS[k.kind] || k.kind),
+            fmtInt(k.count),
+            fmtMs(k.avg_ms),
+            fmtMs(k.p50_ms),
+            `<span class="bar-cell"><span class="prop-track" aria-hidden="true"><span class="prop-fill" style="width:${pct}%"></span></span>${fmtMs(k.p95_ms)}</span>`,
+            fmtMs(k.max_ms),
+            k.errors ? `<span class="err-text">${fmtInt(k.errors)}</span>` : "0",
+          ];
+        })
+      );
+
+      renderTable(
+        $("slowest"),
+        ["Quando", "Duração", "Resultado", "Hash", "Tam. pergunta", "Tam. resposta", "Chunks", "Dist. cache"],
+        (summary.slowest_queries || []).map((s) => {
+          const outcome = String(s.meta?.outcome || "-");
+          const dotCls = outcome.includes("hit") ? "hit" : outcome.includes("err") ? "err" : "miss";
+          return [
+            new Date(s.ts * 1000).toLocaleString("pt-BR"),
+            fmtMs(s.duration_ms),
+            `<span class="outcome-cell"><span class="status-dot ${dotCls}"></span>${esc(outcome)}</span>`,
+            esc(s.meta?.q_hash),
+            esc(s.meta?.q_len),
+            esc(s.meta?.answer_len),
+            esc(s.meta?.reranked_count),
+            esc(s.meta?.nearest_distance),
+          ];
+        })
+      );
+
+      const keys = ["CACHE_ENABLED", "CACHE_DISTANCE_THRESHOLD", "CACHE_TTL_SECONDS", "RERANK_TOP_N", "HYBRID_SEARCH_K", "CHAT_MODEL", "EMBEDDING_MODEL"];
+      renderTable(
+        $("configs"),
+        ["Quando", ...keys],
+        (summary.configs || []).map((c) => [
+          new Date(c.ts * 1000).toLocaleString("pt-BR"),
+          ...keys.map((k) => esc(c.config?.[k])),
+        ])
+      );
+
+      $("updated-at").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    // Re-renderizar SVGs ao redimensionar para manter textos e proporções nítidos em qualquer largura
+    let resizeRaf = null;
+    const ro = new ResizeObserver(() => {
+      if (!lastLoadedData) return;
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(renderChartsFromCache);
+    });
+    ro.observe(document.querySelector(".charts-grid"));
+
+    let timer = null;
+    function schedule() {
+      clearInterval(timer);
+      if ($("auto").checked) timer = setInterval(load, 30000);
+    }
+
+    $("range").addEventListener("change", load);
+    $("refresh").addEventListener("click", load);
+    $("error-retry-btn").addEventListener("click", load);
+    $("auto").addEventListener("change", schedule);
+
+    load();
+    schedule();
+  </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# No credentials or persistent documents, indices, cache, metrics, or runtime in images.
+.env
+.env.api
+.env.mcp
+.env.trilium
+.env.*
+**/.env
+**/.env.*
+.venv/
+.git/
+.hermes/
+docs/
+faiss_index/
+faiss_cache/
+metrics/
+rag_runtime/
+*.lock
+tests/
+__pycache__/
+.pytest_cache/

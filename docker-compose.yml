@@ -1,0 +1,108 @@
+services:
+  rag-api:
+    build: .
+    ports:
+      - "${API_BIND_HOST:-127.0.0.1}:5100:5100"
+    env_file:
+      - .env
+      - path: .env.api
+        required: false
+    environment:
+      CACHE_PATH: rag_runtime/faiss_cache
+      CACHE_LOCK_PATH: rag_runtime/cache.lock
+      LOCK_PATH: rag_runtime/ingest.lock
+      RUNTIME_CONFIG_PATH: rag_runtime/runtime_config.json
+      METRICS_PATH: metrics
+    volumes:
+      - ${FAISS_INDEX_VOLUME:-rag_faiss_index}:/app/faiss_index
+      - ${DOCS_VOLUME:-rag_docs}:/app/docs
+      - ${METRICS_VOLUME:-rag_metrics}:/app/metrics
+      - ${RUNTIME_VOLUME:-rag_runtime}:/app/rag_runtime
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import sys, urllib.request; r = urllib.request.urlopen('http://127.0.0.1:5100/health', timeout=3); sys.exit(0 if r.status == 200 else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  trilium-sync:
+    build: .
+    profiles: [trilium]
+    command: [python, -m, app.trilium_sync]
+    restart: unless-stopped
+    env_file:
+      - .env
+      - .env.trilium
+    environment:
+      CACHE_PATH: rag_runtime/faiss_cache
+      CACHE_LOCK_PATH: rag_runtime/cache.lock
+      LOCK_PATH: rag_runtime/ingest.lock
+      RUNTIME_CONFIG_PATH: rag_runtime/runtime_config.json
+      METRICS_PATH: metrics
+    volumes:
+      - ${FAISS_INDEX_VOLUME:-rag_faiss_index}:/app/faiss_index
+      - ${DOCS_VOLUME:-rag_docs}:/app/docs
+      - ${METRICS_VOLUME:-rag_metrics}:/app/metrics
+      - ${RUNTIME_VOLUME:-rag_runtime}:/app/rag_runtime
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, pathlib, sys; cmd = pathlib.Path('/proc/1/cmdline').read_bytes(); ok = b'app.trilium_sync' in cmd and os.access('/app/docs', os.W_OK) and os.access('/app/rag_runtime', os.W_OK); sys.exit(0 if ok else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  mcp-server:
+    build: .
+    profiles: [mcp]
+    command: [python, mcp_server.py]
+    restart: unless-stopped
+    ports:
+      - "${MCP_BIND_HOST:-127.0.0.1}:8000:8000"
+    env_file:
+      - .env
+      - path: .env.mcp
+        required: false
+    environment:
+      MCP_TRANSPORT: http
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8000"
+      CACHE_PATH: rag_runtime/faiss_cache
+      CACHE_LOCK_PATH: rag_runtime/cache.lock
+      LOCK_PATH: rag_runtime/ingest.lock
+      RUNTIME_CONFIG_PATH: rag_runtime/runtime_config.json
+      METRICS_PATH: metrics
+    volumes:
+      - ${FAISS_INDEX_VOLUME:-rag_faiss_index}:/app/faiss_index
+      - ${DOCS_VOLUME:-rag_docs}:/app/docs
+      - ${METRICS_VOLUME:-rag_metrics}:/app/metrics
+      - ${RUNTIME_VOLUME:-rag_runtime}:/app/rag_runtime
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, socket; s = socket.create_connection(('127.0.0.1', int(os.getenv('MCP_PORT', '8000'))), timeout=3); s.close()",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  rag_docs:
+  rag_faiss_index:
+  rag_metrics:
+  rag_runtime:
