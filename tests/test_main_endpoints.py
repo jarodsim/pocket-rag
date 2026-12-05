@@ -161,13 +161,16 @@ def test_config_endpoints_get_update_reset_save_and_validation(api_client):
     assert body["status"]["generation"] == "gen-42"
 
     # Valid PUT /config
-    r = client.put("/config", json={"CHAT_TEMPERATURE": 0.4, "RERANK_TOP_N": 8})
+    r = client.put("/config", json={"CHAT_TEMPERATURE": 0.4, "CHAT_MAX_TOKENS": 1024, "RERANK_TOP_N": 8})
     assert r.status_code == 200
     assert r.json()["current"]["CHAT_TEMPERATURE"] == 0.4
+    assert r.json()["current"]["CHAT_MAX_TOKENS"] == 1024
     assert r.json()["current"]["RERANK_TOP_N"] == 8
 
     # Invalid update returns 400
     r = client.post("/config", json={"CHAT_TEMPERATURE": 99.0})
+    assert r.status_code == 400
+    r = client.post("/config", json={"CHAT_MAX_TOKENS": 0})
     assert r.status_code == 400
 
     # Save runtime config

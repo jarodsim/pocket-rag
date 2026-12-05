@@ -427,6 +427,7 @@ def test_all_config_defaults_initialize_from_env(tmp_path):
             "RERANK_MODEL": "nvidia/custom-rerank",
             "RERANK_BASE_URL": "https://rerank.example.test/v1/retrieval",
             "CHAT_TEMPERATURE": "0.42",
+            "CHAT_MAX_TOKENS": "1024",
             "RAG_LANGUAGE": "en",
             "RAG_PROMPT_TEMPLATE": "Ctx: {context}\nQ: {question}",
             "BM25_STOPWORDS": "en",
@@ -451,8 +452,10 @@ def test_all_config_defaults_initialize_from_env(tmp_path):
         stub_preamble
         + "import json, app.config as c; "
         "rr = c.get_reranker(); "
+        "llm = c.get_llm(); "
         "print(json.dumps({"
         "'defaults': c.get_default_config(), "
+        "'llm_max_tokens': getattr(llm, 'max_tokens', None), "
         "'metrics_enabled': c.METRICS_ENABLED, "
         "'metrics_retention_days': c.METRICS_RETENTION_DAYS, "
         "'rerank_url': rr.url if rr is not None else None"
@@ -480,6 +483,7 @@ def test_all_config_defaults_initialize_from_env(tmp_path):
         "HYBRID_SEARCH_K": 14,
         "RRF_K": 45,
         "CHAT_TEMPERATURE": 0.42,
+        "CHAT_MAX_TOKENS": 1024,
         "CHAT_MODEL": "@cf/custom/chat",
         "RAG_LANGUAGE": "en",
         "RAG_PROMPT_TEMPLATE": "Ctx: {context}\nQ: {question}",
@@ -488,6 +492,7 @@ def test_all_config_defaults_initialize_from_env(tmp_path):
         "CHUNK_OVERLAP": 180,
         "EMBEDDING_MODEL": "nvidia/custom-embed",
     }
+    assert observed["llm_max_tokens"] == 1024
     assert observed["metrics_enabled"] is False
     assert observed["metrics_retention_days"] == 30
     assert observed["rerank_url"] == "https://rerank.example.test/v1/retrieval/nvidia/custom-rerank/reranking"
@@ -552,3 +557,118 @@ def test_web_ui_config_drawer_avoids_flex_clip_and_hardcoded_defaults():
 
     # No hardcoded "padrão: ..." tags in static HTML; defaults come dynamically from /config.
     assert ">padrão:" not in html
+
+    # CHAT_MAX_TOKENS control is wired in the LLM section and parsed as integer.
+    assert 'id="cfg-CHAT_MAX_TOKENS"' in html
+    assert 'id="rng-CHAT_MAX_TOKENS"' in html
+    assert 'id="def-CHAT_MAX_TOKENS"' in html
+    assert '"CHAT_MAX_TOKENS"' in html
+
+
+def test_chat_max_tokens_defaults_validation_and_llm_propagation(isolated_config, tmp_path):
+    config_mod, _, _ = isolated_config
+
+    # Runtime update flows to ChatCloudflareWorkersAI(max_tokens=...).
+    updated = config_mod.update_runtime_config({"CHAT_MAX_TOKENS": 1024})
+    assert updated["CHAT_MAX_TOKENS"] == 1024
+    llm_1024 = config_mod.get_llm()
+    assert llm_1024.max_tokens == 1024
+
+    # Explicit override on get_llm takes precedence.
+    llm_2048 = config_mod.get_llm(max_tokens=2048)
+    assert llm_2048.max_tokens == 2048
+
+    # Validation rejects out-of-range and boolean values.
+    for invalid in (0, -1, 32769, True):
+        with pytest.raises(ValueError, match="CHAT_MAX_TOKENS"):
+            config_mod.validate_and_normalize_config({"CHAT_MAX_TOKENS": invalid})
+
+    # When omitted from env/.env, CHAT_MAX_TOKENS defaults gracefully to 2048.
+    cfg_path = tmp_path / "fallback_runtime" / "runtime_config.json"
+    stub_preamble = (
+        "import importlib.util, sys, types; "
+        "stubs = {"
+        "'langchain_cloudflare': {'ChatCloudflareWorkersAI': type('C', (), {'__init__': lambda self, **kw: self.__dict__.update(kw)})}, "
+        "'langchain_nvidia_ai_endpoints': {'NVIDIAEmbeddings': type('N', (), {'__init__': lambda self, **kw: self.__dict__.update(kw)})}, "
+        "'dotenv': {'load_dotenv': lambda *a, **kw: False}"
+        "}; "
+        "[sys.modules.setdefault(n, types.SimpleNamespace(**a)) "
+        "for n, a in stubs.items() if importlib.util.find_spec(n) is None]; "
+    )
+    env = os.environ.copy()
+    env.pop("CHAT_MAX_TOKENS", None)
+    env["PYTHON_DOTENV_DISABLED"] = "1"
+    env["PYTHONPATH"] = str(ROOT)
+    env["RUNTIME_CONFIG_PATH"] = str(cfg_path)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            stub_preamble
+            + "import json, app.config as c; "
+            "llm = c.get_llm(); "
+            "print(json.dumps({'default': c.get_default_config()['CHAT_MAX_TOKENS'], 'llm_max_tokens': llm.max_tokens}))",
+        ],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert json.loads(result.stdout) == {"default": 2048, "llm_max_tokens": 2048}
+
+
+def test_rag_sync_rebuilds_llm_when_chat_max_tokens_changes(tmp_path):
+    """Updating CHAT_MAX_TOKENS at runtime causes app.rag.sync_runtime_components() to rebuild llm."""
+    cfg_path = tmp_path / "rag_runtime" / "runtime_config.json"
+    stub_preamble = (
+        "import importlib, sys, types\n"
+        "class _P:\n"
+        "    @classmethod\n"
+        "    def from_template(cls, t): return cls()\n"
+        "    def __or__(self, other): return (self, other)\n"
+        "class _O:\n"
+        "    def __ror__(self, other): return (other, self)\n"
+        "stubs = {\n"
+        "    'langchain_community': {},\n"
+        "    'langchain_community.vectorstores': {'FAISS': type('FAISS', (), {})},\n"
+        "    'langchain_core': {},\n"
+        "    'langchain_core.documents': {'Document': type('Document', (), {})},\n"
+        "    'langchain_core.prompts': {'ChatPromptTemplate': _P},\n"
+        "    'langchain_core.output_parsers': {'StrOutputParser': _O},\n"
+        "    'langchain_cloudflare': {'ChatCloudflareWorkersAI': type('C', (), {'__init__': lambda self, **kw: self.__dict__.update(kw)})},\n"
+        "    'langchain_nvidia_ai_endpoints': {'NVIDIAEmbeddings': type('N', (), {'__init__': lambda self, **kw: self.__dict__.update(kw)})},\n"
+        "    'dotenv': {'load_dotenv': lambda *a, **kw: False},\n"
+        "}\n"
+        "for n, attrs in stubs.items():\n"
+        "    try:\n"
+        "        importlib.import_module(n)\n"
+        "    except ModuleNotFoundError:\n"
+        "        m = types.ModuleType(n)\n"
+        "        for k, v in attrs.items(): setattr(m, k, v)\n"
+        "        sys.modules[n] = m\n"
+    )
+    env = os.environ.copy()
+    env["CHAT_MAX_TOKENS"] = "2048"
+    env["PYTHON_DOTENV_DISABLED"] = "1"
+    env["PYTHONPATH"] = str(ROOT)
+    env["RUNTIME_CONFIG_PATH"] = str(cfg_path)
+
+    script = (
+        stub_preamble
+        + "\nimport json, app.config as c, app.rag as r\n"
+        "initial = r.llm.max_tokens\n"
+        "c.update_runtime_config({'CHAT_MAX_TOKENS': 1024})\n"
+        "r.sync_runtime_components()\n"
+        "updated = r.llm.max_tokens\n"
+        "print(json.dumps({'initial': initial, 'updated': updated}))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert json.loads(result.stdout) == {"initial": 2048, "updated": 1024}

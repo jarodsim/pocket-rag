@@ -45,6 +45,7 @@ CONFIG_KEYS = (
     "HYBRID_SEARCH_K",
     "RRF_K",
     "CHAT_TEMPERATURE",
+    "CHAT_MAX_TOKENS",
     "CHAT_MODEL",
     "RAG_LANGUAGE",
     "RAG_PROMPT_TEMPLATE",
@@ -157,6 +158,7 @@ RERANK_BASE_URL = os.getenv("RERANK_BASE_URL", "").strip()
 RAG_PROMPT_TEMPLATE = os.getenv("RAG_PROMPT_TEMPLATE", "").strip()
 
 CHAT_TEMPERATURE = float(_RAW_ENV["CHAT_TEMPERATURE"])
+CHAT_MAX_TOKENS = int(os.getenv("CHAT_MAX_TOKENS", "2048").strip() or "2048")
 RAG_LANGUAGE = normalize_rag_language(_RAW_ENV["RAG_LANGUAGE"])
 BM25_STOPWORDS = normalize_bm25_stopwords(_RAW_ENV["BM25_STOPWORDS"])
 RERANK_TOP_N = int(_RAW_ENV["RERANK_TOP_N"])
@@ -253,6 +255,13 @@ def validate_and_normalize_config(
             if val < 0.0 or val > 2.0:
                 raise ValueError("CHAT_TEMPERATURE deve estar entre 0.0 e 2.0")
             merged[key] = round(val, 4)
+        elif key == "CHAT_MAX_TOKENS":
+            if isinstance(raw, bool):
+                raise ValueError("CHAT_MAX_TOKENS deve estar entre 1 e 32768")
+            val = int(raw)
+            if val < 1 or val > 32768:
+                raise ValueError("CHAT_MAX_TOKENS deve estar entre 1 e 32768")
+            merged[key] = val
         elif key == "CHUNK_SIZE":
             val = int(raw)
             if val < 50 or val > 10000:
@@ -589,15 +598,18 @@ def get_reranker(
 def get_llm(
     model: str | None = None,
     temperature: float | None = None,
+    max_tokens: int | None = None,
 ) -> ChatCloudflareWorkersAI:
-    if model is None or temperature is None:
+    if model is None or temperature is None or max_tokens is None:
         reload_runtime_config_if_changed()
     resolved_model = (CHAT_MODEL if model is None else model).strip()
     if not resolved_model:
         raise ValueError(
             "CHAT_MODEL não configurado. Defina CHAT_MODEL no arquivo .env."
         )
+    resolved_max_tokens = CHAT_MAX_TOKENS if max_tokens is None else int(max_tokens)
     return ChatCloudflareWorkersAI(
         model_name=resolved_model,
         temperature=CHAT_TEMPERATURE if temperature is None else float(temperature),
+        max_tokens=resolved_max_tokens,
     )

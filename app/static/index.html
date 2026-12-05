@@ -2679,6 +2679,18 @@
               </div>
             </div>
 
+            <div class="cfg-field" data-key="CHAT_MAX_TOKENS" data-section="llm">
+              <div class="cfg-label-row">
+                <label class="cfg-label" for="cfg-CHAT_MAX_TOKENS">CHAT_MAX_TOKENS</label>
+                <span class="cfg-default-tag" id="def-CHAT_MAX_TOKENS"></span>
+              </div>
+              <p class="cfg-help">Limite máximo de tokens gerados pelo LLM (ex.: 1024 ou 2048).</p>
+              <div class="cfg-control-row">
+                <input type="range" id="rng-CHAT_MAX_TOKENS" min="256" max="8192" step="128" aria-label="CHAT_MAX_TOKENS" />
+                <input type="number" class="cfg-input" id="cfg-CHAT_MAX_TOKENS" min="1" max="32768" step="128" inputmode="numeric" />
+              </div>
+            </div>
+
             <div class="cfg-field" data-key="CHAT_MODEL" data-section="llm">
               <div class="cfg-label-row">
                 <label class="cfg-label" for="cfg-CHAT_MODEL">CHAT_MODEL</label>
@@ -3050,6 +3062,7 @@
       "HYBRID_SEARCH_K",
       "RRF_K",
       "CHAT_TEMPERATURE",
+      "CHAT_MAX_TOKENS",
       "CHAT_MODEL",
       "RAG_LANGUAGE",
       "BM25_STOPWORDS",
@@ -3065,6 +3078,7 @@
       "RERANK_TOP_N",
       "HYBRID_SEARCH_K",
       "RRF_K",
+      "CHAT_MAX_TOKENS",
       "CHUNK_SIZE",
       "CHUNK_OVERLAP",
     ]);
@@ -4229,6 +4243,7 @@
         ["HYBRID_SEARCH_K", cfg.HYBRID_SEARCH_K],
         ["CACHE_DIST_MAX", cfg.CACHE_DISTANCE_THRESHOLD],
         ["CHAT_TEMP", cfg.CHAT_TEMPERATURE],
+        ["CHAT_MAX_TOKENS", cfg.CHAT_MAX_TOKENS],
         ["Candidatos híbridos", diag.hybrid_count],
         ["Após rerank", diag.reranked_count],
       ];

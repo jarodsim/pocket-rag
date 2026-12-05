@@ -87,7 +87,7 @@ flowchart LR
 - **Recarregamento sob demanda**: `VersionedRetriever` lê `faiss_index/CURRENT` a cada requisição e recarrega o índice FAISS junto a um índice Okapi BM25 em memória sempre que a geração ativa muda.
 - **Busca híbrida (RRF)**: Combina busca vetorial (FAISS) e lexical (BM25 com normalização de acentos, quebra de `snake_case` e stopwords em português) via Reciprocal Rank Fusion (`HYBRID_SEARCH_K=10`, `RRF_K=60`).
 - **Reranking**: Reordena os candidatos com NVIDIA Retrieval Reranker usando `RERANK_MODEL` do `.env` (padrão `RERANK_TOP_N=5`, `RERANK_SCORE_THRESHOLD=-1.0`). Se `RERANK_MODEL` estiver vazio ou ocorrer erro, mantém a ordenação RRF.
-- **Geração ancorada no contexto**: Ordena os trechos finais mitigando o efeito *lost-in-the-middle* (`[1º, 3º, 5º, ..., 4º, 2º]`) e gera respostas estritamente a partir do contexto via Cloudflare Workers AI usando `CHAT_MODEL` do `.env` (padrão `CHAT_TEMPERATURE=0.1`). Se a geração mudar durante a resposta, a consulta tenta novamente contra o novo snapshot.
+- **Geração ancorada no contexto**: Ordena os trechos finais mitigando o efeito *lost-in-the-middle* (`[1º, 3º, 5º, ..., 4º, 2º]`) e gera respostas estritamente a partir do contexto via Cloudflare Workers AI usando `CHAT_MODEL` do `.env` (padrão `CHAT_TEMPERATURE=0.1`, `CHAT_MAX_TOKENS=2048`). Se a geração mudar durante a resposta, a consulta tenta novamente contra o novo snapshot.
 
 ### 3. Cache Semântico Associado à Geração (`app/cache.py`)
 
@@ -402,6 +402,7 @@ Todos os padrões de runtime, recuperação, chunking, cache e métricas ficam d
 | Variável | Padrão no `.env.example` | Descrição |
 | :--- | :--- | :--- |
 | `CHAT_TEMPERATURE` | `0.1` | Temperatura de geração do LLM (`0.0`–`2.0`). |
+| `CHAT_MAX_TOKENS` | `2048` | Máximo de tokens gerados pelo Cloudflare Workers AI (`1`–`32768`, ex.: `1024` ou `2048`). |
 | `RAG_LANGUAGE` | `pt` | Idioma do prompt e fallbacks: `pt`, `en` ou `auto` (responde no mesmo idioma da pergunta). |
 | `RAG_PROMPT_TEMPLATE` | *(vazio)* | Template customizado opcional de prompt (deve conter `{context}` e `{question}`). |
 | `BM25_STOPWORDS` | `auto` | Stopwords do BM25: `auto` (acompanha `RAG_LANGUAGE`, usando `pt+en` em `auto`), `pt`, `en`, `pt,en` ou `none`. |

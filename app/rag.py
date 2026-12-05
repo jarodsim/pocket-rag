@@ -36,6 +36,7 @@ reranker = get_reranker()
 _active_embedding_model = config.EMBEDDING_MODEL
 _active_chat_model = config.CHAT_MODEL
 _active_chat_temperature = config.CHAT_TEMPERATURE
+_active_chat_max_tokens = config.CHAT_MAX_TOKENS
 _active_rerank_model = config.RERANK_MODEL
 _active_rag_language = config.RAG_LANGUAGE
 _active_prompt_template = config.RAG_PROMPT_TEMPLATE
@@ -127,7 +128,7 @@ def sync_runtime_components() -> dict[str, Any]:
     """Sincroniza instâncias em memória (cache, reranker, LLM, embeddings) com app.config."""
     global CACHE_DISTANCE_THRESHOLD, CACHE_TTL_SECONDS, RERANK_TOP_N, RERANK_SCORE_THRESHOLD
     global embeddings, llm, reranker, PROMPT, CHAIN
-    global _active_embedding_model, _active_chat_model, _active_chat_temperature, _active_rerank_model
+    global _active_embedding_model, _active_chat_model, _active_chat_temperature, _active_chat_max_tokens, _active_rerank_model
     global _active_rag_language, _active_prompt_template
     global _synced_config_generation
 
@@ -166,14 +167,17 @@ def sync_runtime_components() -> dict[str, Any]:
         llm_changed = (
             cfg["CHAT_MODEL"] != _active_chat_model
             or cfg["CHAT_TEMPERATURE"] != _active_chat_temperature
+            or cfg["CHAT_MAX_TOKENS"] != _active_chat_max_tokens
         )
         if llm_changed:
             llm = get_llm(
                 model=cfg["CHAT_MODEL"],
                 temperature=cfg["CHAT_TEMPERATURE"],
+                max_tokens=cfg["CHAT_MAX_TOKENS"],
             )
             _active_chat_model = cfg["CHAT_MODEL"]
             _active_chat_temperature = cfg["CHAT_TEMPERATURE"]
+            _active_chat_max_tokens = cfg["CHAT_MAX_TOKENS"]
 
         if prompt_changed or llm_changed:
             CHAIN = PROMPT | llm | StrOutputParser()
@@ -388,6 +392,7 @@ def _answer_with_sources(
     rrf_k = int(effective_cfg["RRF_K"])
     chat_model = str(effective_cfg["CHAT_MODEL"])
     chat_temperature = float(effective_cfg["CHAT_TEMPERATURE"])
+    chat_max_tokens = int(effective_cfg["CHAT_MAX_TOKENS"])
     rag_language = str(effective_cfg["RAG_LANGUAGE"])
     prompt_template = str(effective_cfg["RAG_PROMPT_TEMPLATE"])
 
@@ -525,6 +530,7 @@ def _answer_with_sources(
         needs_custom_llm = (
             chat_model != _active_chat_model
             or chat_temperature != _active_chat_temperature
+            or chat_max_tokens != _active_chat_max_tokens
         )
         if needs_custom_prompt or needs_custom_llm:
             active_prompt = (
@@ -533,14 +539,23 @@ def _answer_with_sources(
                 else PROMPT
             )
             active_llm = (
-                get_llm(model=chat_model, temperature=chat_temperature)
+                get_llm(
+                    model=chat_model,
+                    temperature=chat_temperature,
+                    max_tokens=chat_max_tokens,
+                )
                 if needs_custom_llm
                 else llm
             )
             active_chain = active_prompt | active_llm | StrOutputParser()
 
         context = format_docs(documents, language=rag_language)
-        with timed("llm", model=chat_model, context_chars=len(context)) as llm_meta:
+        with timed(
+            "llm",
+            model=chat_model,
+            max_tokens=chat_max_tokens,
+            context_chars=len(context),
+        ) as llm_meta:
             response = active_chain.invoke({"context": context, "question": question})
             llm_meta["answer_chars"] = len(response)
         if retriever_manager.current_version() != generation:

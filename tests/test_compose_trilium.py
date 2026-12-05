@@ -107,6 +107,7 @@ def test_secret_example_and_ignore_rules_are_safe():
         "RERANK_MODEL",
         "RERANK_BASE_URL",
         "CHAT_TEMPERATURE",
+        "CHAT_MAX_TOKENS",
         "RAG_LANGUAGE",
         "RAG_PROMPT_TEMPLATE",
         "BM25_STOPWORDS",
