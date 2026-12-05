@@ -605,7 +605,7 @@ def query_operations(
     since: float | None = None,
     until: float | None = None,
     search: str | None = None,
-    limit: int = 100,
+    limit: int = 10,
     offset: int = 0,
     order: str = "desc",
     log_dir: Path | None = None,
@@ -777,7 +777,7 @@ def main(argv: list[str] | None = None) -> int:
     p_list.add_argument("--role", default=None)
     p_list.add_argument("--range", dest="range_name", default="24h")
     p_list.add_argument("--search", default=None)
-    p_list.add_argument("--limit", type=int, default=50)
+    p_list.add_argument("--limit", type=int, default=10)
     p_list.add_argument("--offset", type=int, default=0)
     p_list.add_argument("--order", choices=("desc", "asc"), default="desc")
     p_list.add_argument("--json", action="store_true", dest="as_json")
